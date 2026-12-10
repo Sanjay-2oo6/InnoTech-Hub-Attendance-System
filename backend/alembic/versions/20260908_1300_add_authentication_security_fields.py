@@ -13,8 +13,8 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision: str = '20260908_1300_add_auth_security'
-down_revision: Union[str, None] = '20260908_1200_create_backup_metadata'
+revision: str = 'au20260908130'
+down_revision: Union[str, None] = 'bk20260908120'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

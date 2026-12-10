@@ -23,19 +23,21 @@ def upgrade() -> None:
         sa.Column('user_id', postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column('event_id', postgresql.UUID(as_uuid=True), nullable=True),
         sa.Column('attendance_id', postgresql.UUID(as_uuid=True), nullable=True),
-        sa.Column('category', sa.Enum(
+        sa.Column('category', postgresql.ENUM(
             'ATTENDANCE', 'PRESENCE', 'ACTIVITY', 'EMERGENCY', 'BLOCK',
             'NOTIFICATION', 'ADMIN', 'SYSTEM',
-            name='historycategory'
+            name='historycategory',
+            create_type=True
         ), nullable=False),
-        sa.Column('activity_type', sa.Enum(
+        sa.Column('activity_type', postgresql.ENUM(
             'CHECK_IN', 'CHECK_OUT', 'PRESENCE_OK', 'LEFT', 'RETURNED',
             'ACTIVITY_ASSIGNED', 'ACTIVITY_UPDATED', 'ACTIVITY_COMPLETED',
             'EMERGENCY_CREATED', 'EMERGENCY_APPROVED', 'EMERGENCY_REJECTED',
             'EMERGENCY_CANCELLED', 'BLOCK_APPLIED', 'BLOCK_REMOVED',
             'NOTIFICATION_SENT', 'PROFILE_UPDATED', 'SESSION_JOINED',
             'SESSION_COMPLETED',
-            name='activitytype'
+            name='activitytype',
+            create_type=True
         ), nullable=False),
         sa.Column('title', sa.String(length=255), nullable=False),
         sa.Column('description', sa.Text(), nullable=False),
