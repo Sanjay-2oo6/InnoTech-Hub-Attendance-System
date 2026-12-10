@@ -7,6 +7,11 @@ python-multipart==0.0.9
 sqlalchemy[asyncio]>=2.0.35
 asyncpg==0.30.0
 alembic>=1.13.1
+psycopg[binary]>=3.1.0
+
+# Auth helpers missing from original
+argon2-cffi>=23.1.0
+email-validator>=2.1.0
 
 # Authentication
 python-jose[cryptography]==3.3.0
