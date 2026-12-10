@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision: str = 'bk20260908120'
+revision: str = '20260908_1200_create_backup_metadata'
 down_revision: Union[str, None] = '10d8b194c724'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None

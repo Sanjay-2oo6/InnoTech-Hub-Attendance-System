@@ -6,8 +6,6 @@
   "description": "InnoTech-Hub Attendance & Activity Tracking — Frontend (React + TypeScript)",
   "scripts": {
     "dev": "vite",
-    "dev:mock": "concurrently \"npm run mock-server\" \"npm run dev\" --names \"API,APP\" --prefix-colors \"blue,green\"",
-    "mock-server": "node mock-server/server.js",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
@@ -56,7 +54,6 @@
     "@vitejs/plugin-react": "^4.3.4",
     "autoprefixer": "^10.4.20",
     "axios-mock-adapter": "^2.1.0",
-    "concurrently": "^10.0.4",
     "eslint": "^9.17.0",
     "eslint-plugin-react-hooks": "^5.1.0",
     "eslint-plugin-react-refresh": "^0.4.16",

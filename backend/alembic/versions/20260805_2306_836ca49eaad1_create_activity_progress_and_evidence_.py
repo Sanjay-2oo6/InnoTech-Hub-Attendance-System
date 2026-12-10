@@ -20,15 +20,9 @@ depends_on: Union[str, Sequence[str], None] = None
 
 
 def upgrade() -> None:
-    # Create evidence_type enum if not exists
-    op.execute("""
-        DO $$ BEGIN
-            CREATE TYPE evidence_type AS ENUM ('PHOTO', 'VIDEO');
-        EXCEPTION
-            WHEN duplicate_object THEN null;
-        END $$;
-    """)
-
+    # Create evidence_type enum first without check
+    op.execute("CREATE TYPE evidence_type AS ENUM ('PHOTO', 'VIDEO')")
+    
     # Create activity_progress_updates table
     op.create_table(
         'activity_progress_updates',
@@ -40,11 +34,11 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(['assignment_id'], ['activity_assignments.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id')
     )
-
+    
     # Create indexes for activity_progress_updates
     op.create_index('idx_progress_assignment', 'activity_progress_updates', ['assignment_id'])
     op.create_index('idx_progress_created_at', 'activity_progress_updates', ['created_at'])
-
+    
     # Create activity_evidence table
     op.create_table(
         'activity_evidence',
@@ -62,7 +56,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(['progress_update_id'], ['activity_progress_updates.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id')
     )
-
+    
     # Create indexes for activity_evidence
     op.create_index('idx_activity_evidence_progress', 'activity_evidence', ['progress_update_id'])
     op.create_index('idx_activity_evidence_type', 'activity_evidence', ['evidence_type'])
@@ -70,11 +64,20 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    # Drop indexes for activity_evidence
     op.drop_index('idx_activity_evidence_created_at', table_name='activity_evidence')
     op.drop_index('idx_activity_evidence_type', table_name='activity_evidence')
     op.drop_index('idx_activity_evidence_progress', table_name='activity_evidence')
+    
+    # Drop activity_evidence table
     op.drop_table('activity_evidence')
+    
+    # Drop indexes for activity_progress_updates
     op.drop_index('idx_progress_created_at', table_name='activity_progress_updates')
     op.drop_index('idx_progress_assignment', table_name='activity_progress_updates')
+    
+    # Drop activity_progress_updates table
     op.drop_table('activity_progress_updates')
-    op.execute("DROP TYPE IF EXISTS evidence_type")
+    
+    # Drop evidence_type enum
+    op.execute("DROP TYPE evidence_type")

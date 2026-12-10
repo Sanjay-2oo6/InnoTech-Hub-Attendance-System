@@ -16,7 +16,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = 'a1b2c3d4e5f6'
-down_revision: Union[str, None] = 'au20260908130'
+down_revision: Union[str, None] = '20260908_1300_add_auth_security'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -24,35 +24,30 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     # Create notification_status enum type
     op.execute("""
-        DO $$ BEGIN
-            CREATE TYPE notification_status AS ENUM ('UNREAD', 'READ');
-        EXCEPTION
-            WHEN duplicate_object THEN null;
-        END $$;
+        CREATE TYPE notification_status AS ENUM (
+            'UNREAD',
+            'READ'
+        )
     """)
     
     # Create notification_type enum type (may already exist, so use IF NOT EXISTS via execute)
     op.execute("""
-        DO $$ BEGIN
-            CREATE TYPE notification_type AS ENUM (
-                'CHECK_IN',
-                'CHECK_OUT',
-                'LEFT_BOUNDARY',
-                'RETURNED',
-                'EMERGENCY_CREATED',
-                'EMERGENCY_APPROVED',
-                'EMERGENCY_REJECTED',
-                'EMERGENCY_CANCELLED',
-                'BLOCK_APPLIED',
-                'BLOCK_REMOVED',
-                'ACTIVITY_ASSIGNED',
-                'ACTIVITY_COMPLETED',
-                'SYSTEM',
-                'ADMIN'
-            );
-        EXCEPTION
-            WHEN duplicate_object THEN null;
-        END $$;
+        CREATE TYPE notification_type AS ENUM (
+            'CHECK_IN',
+            'CHECK_OUT',
+            'LEFT_BOUNDARY',
+            'RETURNED',
+            'EMERGENCY_CREATED',
+            'EMERGENCY_APPROVED',
+            'EMERGENCY_REJECTED',
+            'EMERGENCY_CANCELLED',
+            'BLOCK_APPLIED',
+            'BLOCK_REMOVED',
+            'ACTIVITY_ASSIGNED',
+            'ACTIVITY_COMPLETED',
+            'SYSTEM',
+            'ADMIN'
+        )
     """)
     
     # Create notifications table per schema documentation
@@ -62,22 +57,21 @@ def upgrade() -> None:
         sa.Column('user_id', postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column('event_id', postgresql.UUID(as_uuid=True), nullable=True),
         sa.Column('attendance_id', postgresql.UUID(as_uuid=True), nullable=True),
-        sa.Column('type', postgresql.ENUM(
+        sa.Column('type', sa.Enum(
             'CHECK_IN', 'CHECK_OUT', 'LEFT_BOUNDARY', 'RETURNED',
             'EMERGENCY_CREATED', 'EMERGENCY_APPROVED', 'EMERGENCY_REJECTED', 'EMERGENCY_CANCELLED',
             'BLOCK_APPLIED', 'BLOCK_REMOVED', 'ACTIVITY_ASSIGNED', 'ACTIVITY_COMPLETED',
             'SYSTEM', 'ADMIN',
-            name='notification_type',
-            create_type=False
+            name='notification_type'
         ), nullable=False),
         sa.Column('title', sa.String(length=255), nullable=False),
         sa.Column('message', sa.Text(), nullable=False),
-        sa.Column('status', postgresql.ENUM('UNREAD', 'READ', name='notification_status', create_type=False), 
+        sa.Column('status', sa.Enum('UNREAD', 'READ', name='notification_status'), 
                   nullable=False, server_default='UNREAD'),
         sa.Column('read_at', sa.DateTime(timezone=True), nullable=True),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
         sa.ForeignKeyConstraint(['attendance_id'], ['attendance_records.id'], ondelete='SET NULL'),
-        sa.ForeignKeyConstraint(['event_id'], ['sessions.id'], ondelete='SET NULL'),
+        sa.ForeignKeyConstraint(['event_id'], ['events.id'], ondelete='SET NULL'),
         sa.ForeignKeyConstraint(['user_id'], ['users.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id')
     )

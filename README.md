@@ -374,7 +374,6 @@ InnoTech-Hub-Attendance-System/
 │   ├── tests/                # Backend tests
 │   └── requirements.txt
 │
-├── frontend/                 # Frontend-related documentation
 ├── src/                      # React application source
 │   ├── components/
 │   ├── pages/
@@ -386,6 +385,8 @@ InnoTech-Hub-Attendance-System/
 │
 ├── public/                   # Static assets
 ├── deploy/                   # Deployment configuration
+├── docs/                     # All project documentation (see docs/SUMMARY.md)
+├── _archive/                 # Superseded/junk files (old test dumps, leftover media)
 │
 ├── API_contract.md           # Authoritative API specification
 ├── PRD.md                    # Product requirements
@@ -398,6 +399,7 @@ InnoTech-Hub-Attendance-System/
 ├── changelog.md              # Change history
 ├── enhancements.md            # Proposed enhancements
 ├── COLLABORATION_GUIDE.md    # Collaboration guidelines
+│   (historical docs now live under docs/history/)
 │
 ├── package.json              # Frontend dependencies and scripts
 ├── package-lock.json
@@ -478,7 +480,7 @@ This describes the intended workflow. Successful behavior across all interruptio
 
 ## 11. Getting Started
 
-For the project's documented local setup procedure, begin with [`GETTING_STARTED.md`](GETTING_STARTED.md).
+For the project's documented local setup procedure, begin with [`docs/guides/GETTING_STARTED.md`](docs/guides/GETTING_STARTED.md).
 
 The following setup outline reflects the reviewed project configuration. Run commands from the specified working directories and configure the environment before starting the application.
 
@@ -639,7 +641,7 @@ When the backend is running, interactive API documentation is generally availabl
 http://localhost:8000/docs
 ```
 
-The authoritative API specification for the agreed API scope is maintained in [`API_contract.md`](API_contract.md).
+The authoritative API specification for the agreed API scope is maintained in [`docs/product/API_contract.md`](docs/product/API_contract.md).
 
 **API contract rule:** `API_contract.md` is authoritative and must not be modified by implementation agents. Proposed API changes or additions must be documented in `enhancements.md` and reviewed before implementation.
 
@@ -825,7 +827,7 @@ Before a production launch:
 9. Configure HTTPS, CORS, and production security settings.
 10. Establish monitoring, alerting, and operational procedures.
 
-Refer to [`deployment_guide.md`](deployment_guide.md) for the project's deployment instructions.
+Refer to [`docs/guides/deployment_guide.md`](docs/guides/deployment_guide.md) for the project's deployment instructions.
 
 ## 18. Future Enhancements
 
@@ -843,23 +845,23 @@ These items should be reviewed against the development roadmap and approved proj
 
 ## 19. Project Documentation
 
-The repository contains supporting documents for requirements, architecture, development, and collaboration.
+All documents live under `docs/`. Start with [`docs/SUMMARY.md`](docs/SUMMARY.md) for a one-line summary of each file.
 
 | Document | Purpose |
 |---|---|
-| `PROJECT_OVERVIEW.md` | Project introduction and scope |
-| `PRD.md` | Product requirements |
-| `API_contract.md` | Authoritative API specification |
-| `system_architecture.md` | System architecture |
-| `GETTING_STARTED.md` | Local development setup |
-| `deployment_guide.md` | Deployment guidance |
-| `development_roadmap.md` | Phases and milestones |
-| `progress.md` | Progress tracking |
-| `changelog.md` | Change history |
-| `enhancements.md` | Proposed improvements |
-| `COLLABORATION_GUIDE.md` | Contributor workflow |
+| `docs/product/PROJECT_OVERVIEW.md` | Project introduction and scope |
+| `docs/product/PRD.md` | Product requirements |
+| `docs/product/API_contract.md` | Authoritative API specification |
+| `docs/product/system_architecture.md` | System architecture |
+| `docs/guides/GETTING_STARTED.md` | Local development setup |
+| `docs/guides/deployment_guide.md` | Deployment guidance |
+| `docs/product/development_roadmap.md` | Phases and milestones |
+| `docs/history/progress.md` | Progress tracking (claims not verified — see `.agents/tasks/app-assessment-report.md`) |
+| `docs/history/changelog.md` | Change history |
+| `docs/history/enhancements.md` | Proposed improvements |
+| `docs/guides/COLLABORATION_GUIDE.md` | Contributor workflow |
 
-For implementation-specific guidance, consult the backend and frontend documentation in the repository.
+For implementation-specific guidance, consult `docs/backend/` and `docs/frontend/`.
 
 ## 20. Contributing
 
@@ -867,9 +869,9 @@ The project uses separate frontend and backend development responsibilities.
 
 Before contributing:
 
-1. Read `COLLABORATION_GUIDE.md`.
+1. Read `docs/guides/COLLABORATION_GUIDE.md`.
 2. Review the relevant development rules and architecture documents.
-3. Check `progress.md` and `development_roadmap.md`.
+3. Check `docs/history/progress.md` and `docs/product/development_roadmap.md`.
 4. Follow the established branch and pull-request workflow.
 5. Run relevant tests and quality checks.
 6. Document proposed changes appropriately.
