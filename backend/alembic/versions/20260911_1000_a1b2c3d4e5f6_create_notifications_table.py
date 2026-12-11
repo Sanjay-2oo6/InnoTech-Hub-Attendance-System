@@ -71,7 +71,7 @@ def upgrade() -> None:
         sa.Column('read_at', sa.DateTime(timezone=True), nullable=True),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
         sa.ForeignKeyConstraint(['attendance_id'], ['attendance_records.id'], ondelete='SET NULL'),
-        sa.ForeignKeyConstraint(['event_id'], ['events.id'], ondelete='SET NULL'),
+        sa.ForeignKeyConstraint(['event_id'], ['sessions.id'], ondelete='SET NULL'),
         sa.ForeignKeyConstraint(['user_id'], ['users.id'], ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('id')
     )

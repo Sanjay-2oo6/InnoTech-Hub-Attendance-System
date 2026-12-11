@@ -1,4 +1,4 @@
-﻿# FastAPI and server
+# FastAPI and server
 fastapi==0.109.2
 uvicorn[standard]==0.27.1
 python-multipart==0.0.9
@@ -7,12 +7,18 @@ python-multipart==0.0.9
 sqlalchemy[asyncio]>=2.0.35
 asyncpg==0.30.0
 alembic>=1.13.1
+# Sync driver used only by Alembic (alembic/env.py rewrites the URL to postgresql+psycopg://)
+psycopg[binary]>=3.2,<4
 
 # Authentication
 python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
+# app/core/security.py hashes new passwords with argon2
+argon2-cffi>=23.1
 python-dotenv==1.0.1
 pydantic-settings==2.1.0
+# Required by pydantic EmailStr (app/schemas/auth.py)
+email-validator>=2.1
 
 # Excel export
 openpyxl==3.1.2
@@ -27,6 +33,7 @@ APScheduler==3.10.4
 pytest==8.0.1
 pytest-asyncio==0.23.5
 httpx==0.26.0
+aiosqlite>=0.20
 
 # Utilities
 python-dateutil==2.8.2
