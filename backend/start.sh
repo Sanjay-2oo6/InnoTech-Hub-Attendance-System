@@ -1,0 +1,16 @@
+#!/bin/sh
+# Container entrypoint: run migrations, then hand the process over to uvicorn.
+# Each step is logged so a silent exit on Railway can be located.
+set -e
+export PYTHONUNBUFFERED=1
+
+echo "[start] migration revision before upgrade:"
+python -m alembic current || echo "[start] alembic current failed (exit $?)"
+
+echo "[start] running alembic upgrade head"
+python -m alembic upgrade head
+echo "[start] migrations done; revision now:"
+python -m alembic current || true
+
+echo "[start] starting uvicorn on port ${PORT:-8000}"
+exec python -m uvicorn app.main:app --host 0.0.0.0 --port "${PORT:-8000}" --workers 1 --log-level info

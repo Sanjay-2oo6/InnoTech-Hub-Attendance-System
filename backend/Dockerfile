@@ -20,6 +20,5 @@ RUN mkdir -p media/attendance media/activities
 
 EXPOSE 8000
 
-# Run migrations then start uvicorn
-CMD alembic upgrade head && \
-    uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --workers 1
+# Run migrations then start uvicorn (see start.sh)
+CMD ["sh", "start.sh"]
