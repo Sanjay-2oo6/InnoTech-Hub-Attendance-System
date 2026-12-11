@@ -1,4 +1,13 @@
 from logging.config import fileConfig
+import atexit
+import faulthandler
+import sys as _sys
+
+# Deployment diagnostics: on Railway the container exited silently right after
+# Alembic connected. faulthandler prints a traceback even on a hard crash, and
+# the atexit hook shows whether Alembic itself finished cleanly.
+faulthandler.enable()
+atexit.register(lambda: print("[alembic] process exiting normally", file=_sys.stderr, flush=True))
 
 from sqlalchemy import engine_from_config
 from sqlalchemy import pool
@@ -97,8 +106,15 @@ def run_migrations_online() -> None:
             connection=connection, target_metadata=target_metadata
         )
 
+        from alembic.runtime.migration import MigrationContext
+        before = MigrationContext.configure(connection).get_current_revision()
+        print(f"[alembic] connected; current revision: {before}", file=_sys.stderr, flush=True)
+
         with context.begin_transaction():
             context.run_migrations()
+
+        after = MigrationContext.configure(connection).get_current_revision()
+        print(f"[alembic] migrations finished; revision now: {after}", file=_sys.stderr, flush=True)
 
 
 if context.is_offline_mode():
