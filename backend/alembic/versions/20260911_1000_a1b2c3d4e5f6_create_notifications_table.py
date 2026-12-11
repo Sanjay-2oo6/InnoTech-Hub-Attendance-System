@@ -57,16 +57,16 @@ def upgrade() -> None:
         sa.Column('user_id', postgresql.UUID(as_uuid=True), nullable=False),
         sa.Column('event_id', postgresql.UUID(as_uuid=True), nullable=True),
         sa.Column('attendance_id', postgresql.UUID(as_uuid=True), nullable=True),
-        sa.Column('type', sa.Enum(
+        sa.Column('type', postgresql.ENUM(
             'CHECK_IN', 'CHECK_OUT', 'LEFT_BOUNDARY', 'RETURNED',
             'EMERGENCY_CREATED', 'EMERGENCY_APPROVED', 'EMERGENCY_REJECTED', 'EMERGENCY_CANCELLED',
             'BLOCK_APPLIED', 'BLOCK_REMOVED', 'ACTIVITY_ASSIGNED', 'ACTIVITY_COMPLETED',
             'SYSTEM', 'ADMIN',
-            name='notification_type'
+            name='notification_type', create_type=False
         ), nullable=False),
         sa.Column('title', sa.String(length=255), nullable=False),
         sa.Column('message', sa.Text(), nullable=False),
-        sa.Column('status', sa.Enum('UNREAD', 'READ', name='notification_status'), 
+        sa.Column('status', postgresql.ENUM('UNREAD', 'READ', name='notification_status', create_type=False), 
                   nullable=False, server_default='UNREAD'),
         sa.Column('read_at', sa.DateTime(timezone=True), nullable=True),
         sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),

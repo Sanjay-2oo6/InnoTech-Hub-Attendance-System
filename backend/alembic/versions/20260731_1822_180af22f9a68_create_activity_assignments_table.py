@@ -9,6 +9,7 @@ from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 
 # revision identifiers, used by Alembic.
@@ -39,7 +40,7 @@ def upgrade() -> None:
         sa.Column('id', sa.UUID(), nullable=False),
         sa.Column('activity_id', sa.UUID(), nullable=False),
         sa.Column('user_id', sa.UUID(), nullable=False),
-        sa.Column('status', sa.Enum('ASSIGNED', 'IN_PROGRESS', 'UNDER_REVIEW', 'VERIFIED', name='assignment_status'), nullable=False, server_default='ASSIGNED'),
+        sa.Column('status', postgresql.ENUM('ASSIGNED', 'IN_PROGRESS', 'UNDER_REVIEW', 'VERIFIED', name='assignment_status', create_type=False), nullable=False, server_default='ASSIGNED'),
         sa.Column('assigned_by', sa.UUID(), nullable=False),
         sa.Column('started_at', sa.DateTime(timezone=True), nullable=True),
         sa.Column('submitted_at', sa.DateTime(timezone=True), nullable=True),
