@@ -58,7 +58,8 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 
 export function MemberAssignmentDetailPage() {
-  const { id: assignmentId } = useParams<{ id: string }>()
+  // Route is /member/assignments/:assignmentId (see AppRoutes.tsx)
+  const { assignmentId } = useParams<{ assignmentId: string }>()
   const navigate = useNavigate()
   const { toast } = useToast()
   // const [showConfirm, setShowConfirm] = useState<'accept' | 'decline' | null>(null) // DEPRECATED: Accept/decline not in API Contract
