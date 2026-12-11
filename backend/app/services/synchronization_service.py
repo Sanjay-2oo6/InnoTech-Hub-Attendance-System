@@ -1,5 +1,6 @@
 """Synchronization service for offline operations."""
 
+import logging
 from datetime import datetime
 from typing import Any, Dict, List
 from uuid import UUID
@@ -8,6 +9,8 @@ from fastapi import HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.progress_service import add_progress
+
+logger = logging.getLogger(__name__)
 
 
 class SynchronizationService:
@@ -263,9 +266,12 @@ class SynchronizationService:
                 "errorCode": error_code
             }
             
-        except Exception as e:
-            # Unexpected error - log and return generic failure
-            # Note: In production, this should log to monitoring system
+        except Exception:
+            # Unexpected error: log it (it was previously swallowed silently)
+            # and return a generic failure for this operation only.
+            logger.exception(
+                "Sync operation %s (%s) failed unexpectedly", operation_id, operation_type
+            )
             return {
                 "operationId": operation_id,
                 "status": "FAILED",
@@ -372,7 +378,9 @@ class SynchronizationService:
         # Convert assignment ID to UUID
         try:
             assignment_id = UUID(payload["assignmentId"])
-            member_uuid = UUID(member_id)
+            # The API passes the authenticated user's id as a UUID; UUID(UUID)
+            # raises AttributeError, which made every offline progress sync fail.
+            member_uuid = member_id if isinstance(member_id, UUID) else UUID(member_id)
         except (ValueError, TypeError):
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
