@@ -1,0 +1,18 @@
+# Only the Vite frontend is deployed to Vercel; keep everything else out of the upload.
+backend/
+_archive/
+docs/
+deploy/
+.kiro/
+.agents/
+.claude/
+.github/
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+Dockerfile
+railway.json
