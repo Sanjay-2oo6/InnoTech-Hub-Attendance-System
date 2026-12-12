@@ -54,7 +54,7 @@ export function AdminReportingHubPage() {
       />
 
       <Tabs defaultValue="events">
-        <TabsList>
+        <TabsList className="w-full sm:w-auto">
           <TabsTrigger value="events">Sessions</TabsTrigger>
           <TabsTrigger value="attendance">Attendance</TabsTrigger>
           <TabsTrigger value="presence">Presence</TabsTrigger>

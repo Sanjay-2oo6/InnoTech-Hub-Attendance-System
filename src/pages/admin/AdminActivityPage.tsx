@@ -256,7 +256,7 @@ export function AdminActivityPage() {
               >
                 <CardContent className="p-6">
                   <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1">
+                    <div className="min-w-0 flex-1">
                       <h3 className="text-lg font-semibold">{activity.title}</h3>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Badge className={getActivityStatusColor(activity.status)}>

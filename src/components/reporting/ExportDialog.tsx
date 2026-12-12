@@ -61,7 +61,7 @@ export function ExportDialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-black/50 p-4"
       // Backdrop click dismisses, matching the Cancel button.
       onClick={onClose}
     >

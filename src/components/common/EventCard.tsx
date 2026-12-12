@@ -30,10 +30,10 @@ export function EventCard({
   isClosing = false,
 }: EventCardProps) {
   return (
-    <Card className="flex flex-col">
+    <Card className="flex min-w-0 flex-col">
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-4">
-          <CardTitle className="truncate text-lg">{event.title}</CardTitle>
+          <CardTitle className="min-w-0 break-words text-lg">{event.title}</CardTitle>
           <Badge className={getEventStatusColor(event.status)}>{getEventStatusLabel(event.status)}</Badge>
         </div>
       </CardHeader>

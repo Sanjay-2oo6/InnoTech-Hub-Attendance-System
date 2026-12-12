@@ -192,7 +192,7 @@ export function AdminActivityDetailPage() {
             </Badge>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {isEditable && (
             <Button onClick={handleEdit} variant="outline" className="gap-2">
               <Edit2 className="h-4 w-4" />
@@ -362,7 +362,7 @@ export function AdminActivityDetailPage() {
 
 
       {/* Action Buttons */}
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {canCancel(activity) && (
           <Button
             variant="outline"
@@ -398,7 +398,7 @@ export function AdminActivityDetailPage() {
 
       {/* Confirmation Dialog */}
       {showConfirmDialog && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+        <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-black/50 p-4">
           <Card className="w-full max-w-md">
             <CardHeader>
               <CardTitle>
@@ -412,7 +412,7 @@ export function AdminActivityDetailPage() {
                   'This will move the activity to archive status.'}
               </p>
             </CardHeader>
-            <CardContent className="flex gap-2 justify-end">
+            <CardContent className="flex flex-wrap gap-2 justify-end">
               <Button
                 variant="outline"
                 onClick={() => setShowConfirmDialog(false)}

@@ -337,7 +337,7 @@ export function AdminActivityReviewPage() {
               />
             </div>
 
-            <div className="flex gap-2 pt-4">
+            <div className="flex flex-wrap gap-2 pt-4">
               <Button
                 variant="outline"
                 onClick={() => {
@@ -380,8 +380,8 @@ export function AdminActivityReviewPage() {
 
       {/* Confirmation Dialog */}
       {showConfirm && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <Card className="w-full max-w-md mx-4">
+        <div className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-black/50 p-4">
+          <Card className="w-full max-w-md">
             <CardHeader>
               <CardTitle>
                 {reviewAction === 'verify' ? 'Verify Submission?' : 'Request Changes?'}
@@ -397,7 +397,7 @@ export function AdminActivityReviewPage() {
                 <p className="text-xs font-semibold text-gray-700 mb-1">Your Remarks:</p>
                 <p className="text-sm text-gray-900">{remarks}</p>
               </div>
-              <div className="flex gap-2 justify-end pt-4 border-t">
+              <div className="flex flex-wrap gap-2 justify-end pt-4 border-t">
                 <Button
                   variant="outline"
                   onClick={() => setShowConfirm(false)}

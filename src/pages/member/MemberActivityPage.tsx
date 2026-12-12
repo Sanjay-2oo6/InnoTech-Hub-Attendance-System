@@ -269,12 +269,12 @@ export function MemberActivityPage() {
               className="hover:shadow-lg transition-shadow"
             >
               <CardContent className="pt-6">
-                <div className="flex justify-between items-start gap-4">
-                  <div className="flex-1">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0 flex-1">
                     <h3 className="font-semibold text-lg mb-2">
                       {activity.title}
                     </h3>
-                    <div className="flex gap-2 mb-3">
+                    <div className="mb-3 flex flex-wrap gap-2">
                       <Badge className={getCategoryLabel(activity.category)}>
                         {getCategoryLabel(activity.category)}
                       </Badge>
@@ -297,7 +297,7 @@ export function MemberActivityPage() {
                       </p>
                     )}
                   </div>
-                  <div className="flex flex-col gap-2 items-end">
+                  <div className="flex flex-col gap-2 sm:items-end">
                     {activity.due_date && (
                       <p className="text-sm font-medium text-gray-700">
                         Due: {formatActivityDate(activity.due_date)}

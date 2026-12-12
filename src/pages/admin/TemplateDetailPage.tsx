@@ -68,7 +68,7 @@ export function TemplateDetailPage() {
         title={template.name}
         description="Template Details"
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
               onClick={() => navigate(`/admin/templates/${templateId}/apply`)}
               className="bg-green-600 hover:bg-green-700 gap-2"

@@ -382,7 +382,7 @@ export function MemberActivityDetailPage() {
             {/* IN_PROGRESS assignments are already started - show progress/evidence UI instead */}
             {/* ISSUE #2 FIX: Only show Start button when status is exactly ASSIGNED, not IN_PROGRESS */}
             {memberAssignment.status === 'ASSIGNED' && (
-              <div className="flex gap-3 pt-4 border-t">
+              <div className="flex flex-wrap gap-3 pt-4 border-t">
                 {showStartConfirm ? (
                   <>
                     <Alert>
@@ -392,7 +392,7 @@ export function MemberActivityDetailPage() {
                         tracking your progress and will not be able to abandon it.
                       </AlertDescription>
                     </Alert>
-                    <div className="flex gap-2 pt-2">
+                    <div className="flex flex-wrap gap-2 pt-2">
                       <Button
                         onClick={handleStartActivity}
                         disabled={startActivityMutation.isPending}
@@ -425,7 +425,7 @@ export function MemberActivityDetailPage() {
 
             {/* Add Progress Update Button — only IN_PROGRESS assignments may receive updates per contract */}
             {memberAssignment.status === 'IN_PROGRESS' && (
-              <div className="flex gap-3 pt-4 border-t">
+              <div className="flex flex-wrap gap-3 pt-4 border-t">
                 {showProgressForm ? (
                   <div className="w-full space-y-3">
                     <input
@@ -444,7 +444,7 @@ export function MemberActivityDetailPage() {
                       rows={3}
                       disabled={submitProgressMutation.isPending}
                     />
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2">
                       <Button
                         onClick={handleSubmitProgress}
                         disabled={!progressTitle.trim() || !progressDescription.trim() || submitProgressMutation.isPending}
@@ -535,9 +535,9 @@ export function MemberActivityDetailPage() {
 
           {/* Evidence Gallery */}
           <Card className="mt-6">
-            <CardHeader className="flex flex-row items-center justify-between">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
               <CardTitle className="text-base">Evidence</CardTitle>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap gap-2">
                 {memberAssignment.status === 'IN_PROGRESS' && (
                   <Button
                     onClick={() => navigate(`/member/assignments/${assignmentId}/submit`)}
