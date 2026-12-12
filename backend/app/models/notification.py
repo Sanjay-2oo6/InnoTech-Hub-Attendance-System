@@ -56,11 +56,11 @@ class Notification(Base):
     attendance_id = Column(UUID(as_uuid=True), ForeignKey("attendance_records.id", ondelete="SET NULL"), 
                           nullable=True)
     
-    type = Column(SQLEnum(NotificationType), nullable=False, index=True)
+    type = Column(SQLEnum(NotificationType, name="notification_type"), nullable=False, index=True)
     title = Column(String(255), nullable=False)
     message = Column(Text, nullable=False)
     
-    status = Column(SQLEnum(NotificationStatus), nullable=False, 
+    status = Column(SQLEnum(NotificationStatus, name="notification_status"), nullable=False, 
                    default=NotificationStatus.UNREAD, index=True)
     read_at = Column(DateTime(timezone=True), nullable=True)
     

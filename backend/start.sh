@@ -12,6 +12,8 @@ python -m alembic upgrade head
 echo "[start] migrations done; revision now:"
 python -m alembic current || true
 
+python schema_check.py || echo "[start] schema_check failed; continuing"
+
 if [ -n "$BOOTSTRAP_ADMIN_EMAIL" ] && [ -n "$BOOTSTRAP_ADMIN_PASSWORD" ]; then
   python create_admin.py || echo "[start] create_admin failed; continuing"
 fi
