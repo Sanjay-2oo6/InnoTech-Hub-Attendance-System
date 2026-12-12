@@ -295,8 +295,8 @@ async def test_export_activity_report_member_forbidden(test_db, test_activity_wi
 
 
 @pytest.mark.asyncio
-async def test_export_activity_report_other_admin_forbidden(test_db, test_activity_with_data, override_get_db):
-    """Test that admins can only export reports for their own activities."""
+async def test_export_activity_report_by_another_admin(test_db, test_activity_with_data, override_get_db):
+    """Test that any admin can export a report for any activity."""
     activity, assignment = test_activity_with_data
     
     # Create another admin user
@@ -319,7 +319,7 @@ async def test_export_activity_report_other_admin_forbidden(test_db, test_activi
             headers={"Authorization": f"Bearer {other_admin_token}"}
         )
         
-        assert response.status_code == 404
+        assert response.status_code == 200
 
 
 @pytest.mark.asyncio

@@ -2,7 +2,7 @@
 
 from uuid import UUID
 from typing import Tuple
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
@@ -78,6 +78,10 @@ def calculate_attendance_duration(
     Returns:
         Tuple of (total_minutes, inside_minutes)
     """
+    # SQLite (used by the tests) returns stored times without their UTC offset
+    if check_in_time.tzinfo is None and check_out_time.tzinfo is not None:
+        check_in_time = check_in_time.replace(tzinfo=timezone.utc)
+    
     total_seconds = (check_out_time - check_in_time).total_seconds()
     total_minutes = round(total_seconds / 60)
     inside_minutes = max(0, total_minutes - outside_minutes)

@@ -50,9 +50,12 @@ async def get_attendance_history(
     records = await attendance_service.get_attendance_history(current_user.id, db)
     return [
         {
+            "id": r.id,
             "session_id": r.session_id,
             "session_title": r.session.title,
             "check_in_time": r.check_in_time,
+            "check_out_time": r.check_out_time,
+            "checked_out": bool(r.checked_out),
             "final_status": r.final_status.value
         }
         for r in records

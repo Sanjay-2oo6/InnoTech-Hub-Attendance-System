@@ -258,8 +258,8 @@ async def test_get_activity_not_found(admin_token, override_get_db):
 
 
 @pytest.mark.asyncio
-async def test_patch_activities_endpoint_not_available(admin_token, override_get_db):
-    """Test PATCH /activities/{id} - Endpoint not available (FR-31: Activities NOT editable)."""
+async def test_patch_published_activity_is_refused(admin_token, override_get_db):
+    """Test PATCH /activities/{id} - FR-31: only drafts are editable."""
     token = admin_token
     
     # Create activity first
@@ -277,15 +277,18 @@ async def test_patch_activities_endpoint_not_available(admin_token, override_get
         )
         activity_id = create_response.json()["id"]
         
-        # Try to PATCH - endpoint should not exist (405 or 404)
+        await client.post(
+            f"/activities/{activity_id}/publish",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        
         response = await client.patch(
             f"/activities/{activity_id}",
             json={"title": "New Title"},
             headers={"Authorization": f"Bearer {token}"}
         )
     
-    # Should return 404 or 405 (method not allowed)
-    assert response.status_code in [404, 405]
+    assert response.status_code == 409
 
 
 @pytest.mark.asyncio
@@ -459,8 +462,8 @@ async def test_archive_activity_success(admin_token, override_get_db):
 
 
 @pytest.mark.asyncio
-async def test_archive_cancelled_activity_fails(admin_token, override_get_db):
-    """Test POST /activities/{id}/archive - Cannot archive cancelled activity."""
+async def test_archive_cancelled_activity(admin_token, override_get_db):
+    """Test POST /activities/{id}/archive - a cancelled activity can be archived."""
     token = admin_token
     # Create and cancel activity
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
@@ -488,9 +491,8 @@ async def test_archive_cancelled_activity_fails(admin_token, override_get_db):
             headers={"Authorization": f"Bearer {token}"}
         )
     
-    assert response.status_code == 409
-    data = response.json()
-    assert data["detail"]["code"] == "INVALID_STATE_TRANSITION"
+    assert response.status_code == 200
+    assert response.json()["status"] == "ARCHIVED"
 
 
 # ============================================================================

@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.security import get_current_user, require_admin
-from app.schemas.activity import ActivityCreate, ActivityRead
+from app.schemas.activity import ActivityCancel, ActivityCreate, ActivityRead, ActivityUpdate
 from app.services import activity_service
 
 router = APIRouter()
@@ -65,6 +65,18 @@ async def get_activity(
     return activity
 
 
+@router.patch("/{activity_id}", response_model=ActivityRead)
+async def update_activity(
+    activity_id: UUID,
+    data: ActivityUpdate,
+    current_user = Depends(require_admin),
+    db: AsyncSession = Depends(get_db)
+):
+    """Edit a draft activity (admin only). Published activities are fixed."""
+    activity = await activity_service.update_activity(activity_id, data, current_user.id, db)
+    return activity
+
+
 @router.post("/{activity_id}/publish", response_model=ActivityRead)
 async def publish_activity(
     activity_id: UUID,
@@ -79,12 +91,15 @@ async def publish_activity(
 @router.post("/{activity_id}/cancel", response_model=ActivityRead)
 async def cancel_activity(
     activity_id: UUID,
-    reason: str = Query(..., description="Cancellation reason"),
+    data: Optional[ActivityCancel] = None,
+    reason: str = Query("", description="Cancellation reason, when not sent in the body"),
     current_user = Depends(require_admin),
     db: AsyncSession = Depends(get_db)
 ):
     """Cancel activity."""
-    activity = await activity_service.cancel_activity(activity_id, current_user.id, reason, db)
+    activity = await activity_service.cancel_activity(
+        activity_id, current_user.id, (data.reason if data else "") or reason, db
+    )
     return activity
 
 

@@ -30,9 +30,12 @@ class AttendanceHistoryItem(BaseModel):
     """Attendance history item for member."""
     model_config = ConfigDict(from_attributes=True)
     
+    id: UUID = Field(..., description="Attendance record ID, used to check out or request emergency leave")
     session_id: UUID
     session_title: str
     check_in_time: datetime
+    check_out_time: Optional[datetime] = None
+    checked_out: bool = False
     final_status: str
 
 

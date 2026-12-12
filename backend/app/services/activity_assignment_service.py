@@ -7,10 +7,11 @@ from uuid import UUID
 from fastapi import HTTPException, status
 from sqlalchemy import select, and_
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.models.activity import Activity, ActivityStatus
 from app.models.activity_assignment import ActivityAssignment, AssignmentStatus
+from app.models.review import Review
 from app.models.user import User
 from app.schemas.activity_assignment import AssignmentCreate
 
@@ -175,7 +176,6 @@ async def get_activity_assignments(
     
     Business rules:
     - Only admins can view activity assignments
-    - Admin must own the activity (created it)
     
     Args:
         activity_id: Activity ID
@@ -186,15 +186,15 @@ async def get_activity_assignments(
         List of assignments
         
     Raises:
-        HTTPException 404: Activity not found or not owned by admin
+        HTTPException 404: Activity not found
     """
-    # Fetch activity and verify ownership
+    # Fetch activity
     result = await db.execute(
         select(Activity).where(Activity.id == activity_id)
     )
     activity = result.scalar_one_or_none()
     
-    if not activity or activity.created_by != admin_id:
+    if not activity:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "ACTIVITY_NOT_FOUND", "message": "Activity not found"}
@@ -268,7 +268,7 @@ async def get_assignment(
     
     Business rules:
     - Members can only view their own assignments
-    - Admins can view assignments for activities they created
+    - Admins can view any assignment
     
     Args:
         assignment_id: Assignment ID
@@ -286,7 +286,11 @@ async def get_assignment(
     result = await db.execute(
         select(ActivityAssignment)
         .where(ActivityAssignment.id == assignment_id)
-        .options(joinedload(ActivityAssignment.activity))
+        .options(
+            joinedload(ActivityAssignment.activity),
+            joinedload(ActivityAssignment.member),
+            selectinload(ActivityAssignment.reviews).joinedload(Review.reviewer)
+        )
     )
     assignment = result.scalar_one_or_none()
     
@@ -296,21 +300,12 @@ async def get_assignment(
             detail={"code": "ASSIGNMENT_NOT_FOUND", "message": "Assignment not found"}
         )
     
-    # Authorization check
-    if user_role == "member":
-        # Member can only view their own assignments
-        if assignment.user_id != user_id:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail={"code": "ASSIGNMENT_NOT_FOUND", "message": "Assignment not found"}
-            )
-    else:
-        # Admin can view assignments for activities they created
-        if assignment.activity.created_by != user_id:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail={"code": "ASSIGNMENT_NOT_FOUND", "message": "Assignment not found"}
-            )
+    # Admins can view any assignment; everyone else only their own
+    if user_role != "admin" and assignment.user_id != user_id:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "ASSIGNMENT_NOT_FOUND", "message": "Assignment not found"}
+        )
     
     return assignment
 
@@ -325,7 +320,6 @@ async def remove_assignment(
     
     Business rules:
     - Only admins can remove assignments
-    - Admin must own the activity
     - Cannot remove assignments that have been started
     - Can only remove assignments in ASSIGNED status
     
@@ -335,7 +329,7 @@ async def remove_assignment(
         db: Database session
         
     Raises:
-        HTTPException 404: Assignment not found or not owned
+        HTTPException 404: Assignment not found
         HTTPException 409: Assignment already started
     """
     # Fetch assignment with activity
@@ -347,13 +341,6 @@ async def remove_assignment(
     assignment = result.scalar_one_or_none()
     
     if not assignment:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "ASSIGNMENT_NOT_FOUND", "message": "Assignment not found"}
-        )
-    
-    # Verify admin owns the activity
-    if assignment.activity.created_by != admin_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "ASSIGNMENT_NOT_FOUND", "message": "Assignment not found"}

@@ -230,8 +230,8 @@ async def request_changes(
     )
     db.add(review)
     
-    # Update assignment status back to IN_PROGRESS
-    assignment.status = AssignmentStatus.IN_PROGRESS
+    # Back to the member, who sees the remarks and can resubmit
+    assignment.status = AssignmentStatus.NEEDS_CHANGES
     assignment.submitted_at = None  # Clear submission timestamp
     assignment.updated_at = datetime.now(timezone.utc)
     

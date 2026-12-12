@@ -224,7 +224,7 @@ Phase 3 transforms the Attendance & Activity Tracking Application into an operat
 - **FR-28:** Activities may be created manually or from event-type templates.
 - **FR-29:** Activities may be duplicated to simplify planning, but duplicated activities shall not copy assignments, evidence, reviews, notifications, or historical data.
 - **FR-30:** Activities shall support soft dependencies that warn members when prerequisite activities remain incomplete without preventing execution.
-- **FR-31:** Activities shall not be editable after creation. If corrections are required, administrators shall cancel the original activity and create a new activity.
+- **FR-31:** Activities shall be editable only while in Draft. Once published, corrections shall be made by cancelling the original activity and creating a new activity.
 - **FR-32:** Activities that have not yet been assigned may be permanently deleted by an administrator.
 
 #### Activity Assignment
@@ -258,7 +258,7 @@ Phase 3 transforms the Attendance & Activity Tracking Application into an operat
 #### Review Workflow
 
 - **FR-53:** Completed activities shall enter an **Under Review** state.
-- **FR-54:** Only administrators may review submitted activities.
+- **FR-54:** Only administrators may review submitted activities. Any administrator may manage sessions, activities, templates and reviews, including those created by another administrator.
 - **FR-55:** Review decisions shall consist of **Verified** or **Needs Changes**.
 - **FR-56:** Selecting **Needs Changes** shall require mandatory reviewer remarks explaining the requested corrections.
 - **FR-57:** Selecting **Verified** may include optional reviewer remarks.

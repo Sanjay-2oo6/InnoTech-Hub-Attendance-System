@@ -2,14 +2,17 @@
 
 import os
 import uuid as uuid_lib
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import UUID
 
 from fastapi import HTTPException, UploadFile, status
+from jose import JWTError, jwt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
+from app.core.security import create_access_token
 from app.models.activity_assignment import ActivityAssignment, AssignmentStatus
 from app.models.evidence import Evidence, EvidenceType
 from app.models.progress_update import ProgressUpdate
@@ -28,6 +31,67 @@ MAX_VIDEO_DURATION_SECONDS = 60
 
 ALLOWED_PHOTO_TYPES = {"image/jpeg", "image/jpg", "image/png"}
 ALLOWED_VIDEO_TYPES = {"video/mp4", "video/quicktime", "video/webm"}
+
+# Evidence is opened by <img> and <video> tags, which cannot send a sign-in
+# header. Each link therefore carries its own proof of access: a signed token
+# that names one file and stops working after this long.
+EVIDENCE_LINK_LIFETIME = timedelta(hours=1)
+EVIDENCE_LINK_PURPOSE = "evidence-file"
+
+# The stored extension comes from the uploader's file name, so only known media
+# is served as what it claims to be. Anything else is a plain download.
+EVIDENCE_MEDIA_TYPES = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".mp4": "video/mp4",
+    ".mov": "video/quicktime",
+    ".webm": "video/webm",
+}
+
+
+def create_evidence_link(file_path: str) -> str:
+    """
+    Return the file's path with a token that allows opening it for a while.
+    
+    Only call this for a user who has already been allowed to see the evidence.
+    """
+    path = file_path.replace("\\", "/")
+    token = create_access_token(
+        {"purpose": EVIDENCE_LINK_PURPOSE, "path": path},
+        expires_delta=EVIDENCE_LINK_LIFETIME
+    )
+    return f"{path}?token={token}"
+
+
+def open_evidence_link(path: str, token: str | None) -> tuple[Path, str]:
+    """
+    Resolve a link made by `create_evidence_link` to a file and its media type.
+    
+    Raises:
+        403: No token, an expired or altered one, or one for another file
+        404: The file is not on disk
+    """
+    try:
+        claims = jwt.decode(token or "", settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
+    except JWTError:
+        claims = {}
+    
+    if claims.get("purpose") != EVIDENCE_LINK_PURPOSE or claims.get("path") != path:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "EVIDENCE_LINK_INVALID", "message": "This link has expired. Reload the page to open the file."}
+        )
+    
+    root = EVIDENCE_STORAGE_DIR.resolve()
+    file = (root / path).resolve()
+    if not file.is_relative_to(root) or not file.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "EVIDENCE_FILE_MISSING", "message": "The evidence file is no longer stored"}
+        )
+    
+    return file, EVIDENCE_MEDIA_TYPES.get(file.suffix.lower(), "application/octet-stream")
 
 
 async def upload_photos(

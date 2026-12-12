@@ -350,30 +350,27 @@ async def test_update_template_not_found():
 
 
 @pytest.mark.asyncio
-async def test_update_template_unauthorized():
-    """Test: 403 when user is not the creator."""
+async def test_update_template_by_another_admin():
+    """Test: admins share templates, so one can rename another's."""
     db = AsyncMock()
-    template_id = uuid4()
-    admin_id = uuid4()
-    other_admin_id = uuid4()
-    
-    # Mock get_template
     template = MagicMock(spec=ActivityTemplate)
-    template.id = template_id
+    template.id = uuid4()
     template.name = "Template"
-    template.created_by = admin_id  # Different admin
+    template.event_type = "Workshop"
+    template.created_by = uuid4()  # Different admin
     
-    result = MagicMock()
-    result.unique().scalar_one_or_none.return_value = template
-    db.execute.return_value = result
+    found = MagicMock()
+    found.unique().scalar_one_or_none.return_value = template
+    found.unique().scalar_one.return_value = template
+    no_duplicate = MagicMock()
+    no_duplicate.scalar_one_or_none.return_value = None
+    db.execute.side_effect = [found, no_duplicate, found]
     
-    update_data = TemplateUpdate(name="New Name")
+    result = await template_service.update_template(
+        db, template.id, TemplateUpdate(name="New Name"), uuid4()
+    )
     
-    with pytest.raises(HTTPException) as exc_info:
-        await template_service.update_template(db, template_id, update_data, other_admin_id)
-    
-    assert exc_info.value.status_code == 403
-    assert exc_info.value.detail["code"] == "NOT_AUTHORIZED"
+    assert result.name == "New Name"
 
 
 @pytest.mark.asyncio
@@ -509,26 +506,19 @@ async def test_delete_template_not_found():
 
 
 @pytest.mark.asyncio
-async def test_delete_template_unauthorized():
-    """Test: 403 when user is not the creator."""
+async def test_delete_template_by_another_admin():
+    """Test: admins share templates, so one can delete another's."""
     db = AsyncMock()
-    template_id = uuid4()
-    admin_id = uuid4()
-    other_admin_id = uuid4()
-    
     template = MagicMock(spec=ActivityTemplate)
-    template.id = template_id
-    template.created_by = admin_id  # Different admin
+    template.created_by = uuid4()  # Different admin
     
     result = MagicMock()
     result.scalar_one_or_none.return_value = template
     db.execute.return_value = result
     
-    with pytest.raises(HTTPException) as exc_info:
-        await template_service.delete_template(db, template_id, other_admin_id)
+    await template_service.delete_template(db, uuid4(), uuid4())
     
-    assert exc_info.value.status_code == 403
-    assert exc_info.value.detail["code"] == "NOT_AUTHORIZED"
+    db.delete.assert_awaited_once_with(template)
 
 
 # ============================================================================

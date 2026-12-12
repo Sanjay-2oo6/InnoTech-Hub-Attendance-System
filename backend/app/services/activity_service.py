@@ -2,14 +2,24 @@
 
 from uuid import UUID
 from typing import Optional, List
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, or_
+from sqlalchemy.orm import selectinload
 from fastapi import HTTPException, status
 
 from app.models.activity import Activity, ActivityStatus, ActivityPriority
 from app.models.session import Session
 from app.schemas.activity import ActivityCreate
+
+
+def _check_schedule(start_date: Optional[date], due_date: Optional[date]) -> None:
+    """Reject a due date that falls before the start date."""
+    if start_date and due_date and due_date < start_date:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={"code": "INVALID_SCHEDULE", "message": "The due date cannot be before the start date"}
+        )
 
 
 async def create_activity(
@@ -42,6 +52,8 @@ async def create_activity(
                 detail={"code": "SESSION_NOT_FOUND", "message": "Session not found"}
             )
     
+    _check_schedule(data.start_date, data.due_date)
+    
     # Create activity with DRAFT status
     activity = Activity(
         session_id=data.session_id,
@@ -49,6 +61,10 @@ async def create_activity(
         description=data.description,
         category=data.category,
         priority=ActivityPriority[data.priority],
+        start_date=data.start_date,
+        due_date=data.due_date,
+        estimated_hours=data.estimated_hours,
+        instructions=data.instructions,
         status=ActivityStatus.DRAFT,
         created_by=admin_id,
         created_at=datetime.now(timezone.utc),
@@ -94,21 +110,8 @@ async def create_activity(
         pass
     
     await db.commit()
-    await db.refresh(activity)
     
-    # Initialize assignment_count for new activity
-    activity.assignment_count = 0
-    
-    # Populate session_title
-    if activity.session_id is not None:
-        result = await db.execute(select(Session).where(Session.id == activity.session_id))
-        session = result.scalar_one_or_none()
-        if session:
-            activity.session_title = session.title
-    else:
-        activity.session_title = None
-    
-    return activity
+    return await get_activity(activity.id, db)
 
 
 async def get_activity(
@@ -131,7 +134,9 @@ async def get_activity(
     from sqlalchemy import func, select as sql_select
     from app.models.activity_assignment import ActivityAssignment
     
-    result = await db.execute(select(Activity).where(Activity.id == activity_id))
+    result = await db.execute(
+        select(Activity).where(Activity.id == activity_id).options(selectinload(Activity.creator))
+    )
     activity = result.scalar_one_or_none()
     
     if not activity:
@@ -139,6 +144,8 @@ async def get_activity(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "ACTIVITY_NOT_FOUND", "message": "Activity not found"}
         )
+    
+    activity.created_by_name = activity.creator.full_name if activity.creator else None
     
     # Populate assignment_count
     count_query = sql_select(func.count()).select_from(ActivityAssignment).where(
@@ -170,7 +177,9 @@ async def update_activity(
     """
     Update activity fields (admin only) with M21 audit logging.
     
-    Only the owner can update. Status is never changed by this method.
+    Any admin can update, but only while the activity is a draft: once it is
+    published, members have seen its terms and may be working to them.
+    Status is never changed by this method.
     Updates only provided fields (others remain unchanged).
     
     Args:
@@ -183,16 +192,14 @@ async def update_activity(
         Updated Activity object
         
     Raises:
-        404: Activity not found or not owned by admin_id
-        409: Activity is cancelled or archived
+        404: Activity not found
+        409: Activity is published, cancelled or archived
     """
-    from app.schemas.activity import ActivityUpdate
-    
-    # Get activity (with ownership check - return 404 if not found or not owned)
+    # Get activity
     result = await db.execute(select(Activity).where(Activity.id == activity_id))
     activity = result.scalar_one_or_none()
     
-    if not activity or activity.created_by != admin_id:
+    if not activity:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "ACTIVITY_NOT_FOUND", "message": "Activity not found"}
@@ -209,6 +216,12 @@ async def update_activity(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={"code": "ACTIVITY_ARCHIVED", "message": "Cannot update archived activity"}
+        )
+    
+    if activity.status != ActivityStatus.DRAFT:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "ACTIVITY_PUBLISHED", "message": "Only draft activities can be edited"}
         )
     
     # Update fields if provided in update_data
@@ -230,10 +243,19 @@ async def update_activity(
         new_values["category"] = update_data.category
         activity.category = update_data.category
     
-    if update_data.priority is not None and str(activity.priority) != update_data.priority:
+    if update_data.priority is not None and activity.priority.value != update_data.priority:
         previous_values["priority"] = activity.priority.value
         new_values["priority"] = update_data.priority
         activity.priority = ActivityPriority(update_data.priority)
+    
+    # These are optional on an activity, so an explicit null clears them
+    for field in ("start_date", "due_date", "estimated_hours", "instructions"):
+        value, current = getattr(update_data, field), getattr(activity, field)
+        if field in update_data.model_fields_set and value != current:
+            previous_values[field] = str(current) if isinstance(current, date) else current
+            new_values[field] = str(value) if isinstance(value, date) else value
+            setattr(activity, field, value)
+    _check_schedule(activity.start_date, activity.due_date)
     
     # Commit changes
     db.add(activity)
@@ -263,17 +285,8 @@ async def update_activity(
             pass
     
     await db.commit()
-    # Populate session_title
-    if activity.session_id is not None:
-        result = await db.execute(select(Session).where(Session.id == activity.session_id))
-        session = result.scalar_one_or_none()
-        if session:
-            activity.session_title = session.title
-    else:
-        activity.session_title = None
-    await db.refresh(activity)
     
-    return activity
+    return await get_activity(activity.id, db)
 
 
 async def list_activities(
@@ -318,11 +331,9 @@ async def list_activities(
     # Build base query
     query = select(Activity)
     
-    # Apply role-based filtering
-    if user_role == "admin":
-        # Admin sees all activities they created
-        query = query.where(Activity.created_by == user_id)
-    elif user_role == "member":
+    # Apply role-based filtering. Admins share one workspace, so an admin sees
+    # every activity whoever created it.
+    if user_role == "member":
         # Member sees only assigned activities
         # Join with activity_assignments to get assigned activities
         query = (
@@ -373,7 +384,7 @@ async def list_activities(
         )
     
     # Order by creation date (newest first)
-    query = query.order_by(Activity.created_at.desc())
+    query = query.options(selectinload(Activity.creator)).order_by(Activity.created_at.desc())
     
     # Execute query
     result = await db.execute(query)
@@ -381,6 +392,8 @@ async def list_activities(
     
     # Populate assignment_count and session_title for each activity
     for activity in activities:
+        activity.created_by_name = activity.creator.full_name if activity.creator else None
+        
         # Load session title if activity has session_id
         if activity.session_id:
             session_result = await db.execute(select(Session).where(Session.id == activity.session_id))
@@ -418,7 +431,7 @@ async def publish_activity(
         Updated Activity object
         
     Raises:
-        404: Activity not found or admin doesn't own it
+        404: Activity not found
         409: Invalid state transition
     """
     # Fetch activity
@@ -426,13 +439,6 @@ async def publish_activity(
     activity = result.scalar_one_or_none()
     
     if not activity:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "ACTIVITY_NOT_FOUND", "message": "Activity not found"}
-        )
-    
-    # Verify ownership
-    if activity.created_by != admin_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "ACTIVITY_NOT_FOUND", "message": "Activity not found"}
@@ -480,17 +486,8 @@ async def publish_activity(
         pass
     
     await db.commit()
-    # Populate session_title
-    if activity.session_id is not None:
-        result = await db.execute(select(Session).where(Session.id == activity.session_id))
-        session = result.scalar_one_or_none()
-        if session:
-            activity.session_title = session.title
-    else:
-        activity.session_title = None
-    await db.refresh(activity)
     
-    return activity
+    return await get_activity(activity.id, db)
 
 
 async def cancel_activity(
@@ -512,7 +509,7 @@ async def cancel_activity(
         Updated Activity object
         
     Raises:
-        404: Activity not found or admin doesn't own it
+        404: Activity not found
         409: Invalid state transition
     """
     # Fetch activity
@@ -520,13 +517,6 @@ async def cancel_activity(
     activity = result.scalar_one_or_none()
     
     if not activity:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "ACTIVITY_NOT_FOUND", "message": "Activity not found"}
-        )
-    
-    # Verify ownership
-    if activity.created_by != admin_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "ACTIVITY_NOT_FOUND", "message": "Activity not found"}
@@ -581,17 +571,8 @@ async def cancel_activity(
         pass
     
     await db.commit()
-    # Populate session_title
-    if activity.session_id is not None:
-        result = await db.execute(select(Session).where(Session.id == activity.session_id))
-        session = result.scalar_one_or_none()
-        if session:
-            activity.session_title = session.title
-    else:
-        activity.session_title = None
-    await db.refresh(activity)
     
-    return activity
+    return await get_activity(activity.id, db)
 
 
 async def archive_activity(
@@ -611,7 +592,7 @@ async def archive_activity(
         Updated Activity object
         
     Raises:
-        404: Activity not found or admin doesn't own it
+        404: Activity not found
         409: Invalid state transition
     """
     # Fetch activity
@@ -624,20 +605,7 @@ async def archive_activity(
             detail={"code": "ACTIVITY_NOT_FOUND", "message": "Activity not found"}
         )
     
-    # Verify ownership
-    if activity.created_by != admin_id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "ACTIVITY_NOT_FOUND", "message": "Activity not found"}
-        )
-    
     # Validate state transition
-    if activity.status == ActivityStatus.CANCELLED:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail={"code": "INVALID_STATE_TRANSITION", "message": "Cannot archive cancelled activity"}
-        )
-    
     if activity.status == ActivityStatus.ARCHIVED:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -680,17 +648,8 @@ async def archive_activity(
         pass
     
     await db.commit()
-    # Populate session_title
-    if activity.session_id is not None:
-        result = await db.execute(select(Session).where(Session.id == activity.session_id))
-        session = result.scalar_one_or_none()
-        if session:
-            activity.session_title = session.title
-    else:
-        activity.session_title = None
-    await db.refresh(activity)
     
-    return activity
+    return await get_activity(activity.id, db)
 
 
 async def duplicate_activity(
@@ -702,7 +661,8 @@ async def duplicate_activity(
     Duplicate an activity by creating a copy with a new ID, with M21 audit logging.
     
     Creates a new activity copying only the core fields (title, description,
-    category, priority, session_id). Does NOT copy: assignments, evidence,
+    category, priority, schedule, estimate, instructions, session_id).
+    Does NOT copy: assignments, evidence,
     progress, reviews, notifications, history, status, or metadata.
     
     The new activity always starts as DRAFT with a new ID.
@@ -716,20 +676,13 @@ async def duplicate_activity(
         Newly created Activity object
         
     Raises:
-        404: Original activity not found or admin doesn't own it
+        404: Original activity not found
     """
     # Fetch original activity
     result = await db.execute(select(Activity).where(Activity.id == activity_id))
     original = result.scalar_one_or_none()
     
     if not original:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "ACTIVITY_NOT_FOUND", "message": "Activity not found"}
-        )
-    
-    # Verify ownership (only owner can duplicate)
-    if original.created_by != admin_id:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "ACTIVITY_NOT_FOUND", "message": "Activity not found"}
@@ -742,6 +695,10 @@ async def duplicate_activity(
         description=original.description,  # Copy description
         category=original.category,  # Copy category
         priority=original.priority,  # Copy priority
+        start_date=original.start_date,  # Copy schedule
+        due_date=original.due_date,
+        estimated_hours=original.estimated_hours,  # Copy estimate
+        instructions=original.instructions,  # Copy instructions
         status=ActivityStatus.DRAFT,  # Always start as DRAFT
         created_by=admin_id,  # Current admin is creator
         created_at=datetime.now(timezone.utc),
@@ -785,9 +742,8 @@ async def duplicate_activity(
         pass
     
     await db.commit()
-    await db.refresh(duplicate)
     
-    return duplicate
+    return await get_activity(duplicate.id, db)
 
 
 async def choose_activity(

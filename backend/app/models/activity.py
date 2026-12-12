@@ -1,6 +1,6 @@
 """Activity model for work item management."""
 
-from sqlalchemy import Column, String, Text, Enum as SQLEnum, ForeignKey
+from sqlalchemy import Column, Date, Float, String, Text, Enum as SQLEnum, ForeignKey
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.sql import func
 from sqlalchemy.types import DateTime
@@ -46,6 +46,10 @@ class Activity(Base):
         nullable=False,
         default=ActivityStatus.DRAFT
     )
+    start_date = Column(Date, nullable=True)
+    due_date = Column(Date, nullable=True)
+    estimated_hours = Column(Float, nullable=True)
+    instructions = Column(Text, nullable=True)
     created_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=False)
     cancelled_by = Column(UUID(as_uuid=True), ForeignKey("users.id"), nullable=True)
     cancelled_reason = Column(Text, nullable=True)

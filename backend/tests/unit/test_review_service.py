@@ -440,8 +440,8 @@ async def test_request_changes_success(mock_db_session, mock_assignment_under_re
             remarks="Please add more details"
         )
 
-    # Verify status was updated to IN_PROGRESS
-    assert mock_assignment_under_review.status == AssignmentStatus.IN_PROGRESS
+    # Verify status was updated to NEEDS_CHANGES
+    assert mock_assignment_under_review.status == AssignmentStatus.NEEDS_CHANGES
     # Verify submitted_at was cleared
     assert mock_assignment_under_review.submitted_at is None
     mock_db_session.commit.assert_called_once()

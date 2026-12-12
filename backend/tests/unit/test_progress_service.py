@@ -207,7 +207,7 @@ async def test_get_progress_timeline_success_as_member():
 
 @pytest.mark.asyncio
 async def test_get_progress_timeline_success_as_admin():
-    """Test: Admin retrieves progress timeline for activity they created."""
+    """Test: Admin retrieves progress timeline, whoever created the activity."""
     assignment_id = uuid4()
     admin_id = uuid4()
     member_id = uuid4()
@@ -216,7 +216,7 @@ async def test_get_progress_timeline_success_as_admin():
     mock_progress.evidence_items = []
     
     mock_activity = MagicMock(spec=Activity)
-    mock_activity.created_by = admin_id
+    mock_activity.created_by = uuid4()
     
     mock_assignment = MagicMock(spec=ActivityAssignment)
     mock_assignment.id = assignment_id
@@ -235,7 +235,8 @@ async def test_get_progress_timeline_success_as_admin():
     result = await progress_service.get_progress_timeline(
         assignment_id=assignment_id,
         user_id=admin_id,
-        db=mock_db
+        db=mock_db,
+        user_role="admin"
     )
     
     assert len(result) == 1
@@ -291,36 +292,6 @@ async def test_get_progress_timeline_unauthorized_member():
     
     assert exc_info.value.status_code == 403
     assert exc_info.value.detail["code"] == "NOT_AUTHORIZED"
-
-
-@pytest.mark.asyncio
-async def test_get_progress_timeline_unauthorized_admin():
-    """Test: 403 when admin tries to view progress for activity they didn't create."""
-    assignment_id = uuid4()
-    admin_id = uuid4()
-    other_admin_id = uuid4()
-    member_id = uuid4()
-    
-    mock_activity = MagicMock(spec=Activity)
-    mock_activity.created_by = other_admin_id
-    
-    mock_assignment = MagicMock(spec=ActivityAssignment)
-    mock_assignment.user_id = member_id
-    mock_assignment.activity = mock_activity
-    
-    mock_db = AsyncMock()
-    mock_result = MagicMock()
-    mock_result.scalar_one_or_none.return_value = mock_assignment
-    mock_db.execute.return_value = mock_result
-    
-    with pytest.raises(HTTPException) as exc_info:
-        await progress_service.get_progress_timeline(
-            assignment_id=assignment_id,
-            user_id=admin_id,
-            db=mock_db
-        )
-    
-    assert exc_info.value.status_code == 403
 
 
 @pytest.mark.asyncio

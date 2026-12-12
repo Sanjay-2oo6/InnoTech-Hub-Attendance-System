@@ -32,6 +32,8 @@ class PresenceEventRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     
     id: UUID
+    attendance_id: UUID
+    user_name: Optional[str] = None
     event_type: str
     latitude: float
     longitude: float

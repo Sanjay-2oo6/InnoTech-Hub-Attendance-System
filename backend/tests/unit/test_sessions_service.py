@@ -490,25 +490,23 @@ async def test_get_session_not_found(test_db, test_admin_user, test_session_id):
 
 
 @pytest.mark.asyncio
-async def test_get_session_unauthorized_admin(test_db, test_admin_user, test_session_id):
-    """Test: 404 when admin doesn't own the session."""
-    other_admin_id = uuid4()
-    
+async def test_get_session_by_another_admin(test_db, test_admin_user, test_session_id):
+    """Test: an admin can open a session another admin created."""
     session = MagicMock(spec=Session)
     session.id = test_session_id
-    session.created_by = other_admin_id  # Different admin
+    session.created_by = uuid4()  # Different admin
     session.status = SessionStatus.SCHEDULED
     session.attendance_records = []
     
-    with patch('sqlalchemy.ext.asyncio.AsyncSession.execute') as mock_execute:
+    with patch('sqlalchemy.ext.asyncio.AsyncSession.execute') as mock_execute, \
+         patch('app.services.sessions_service.compute_session_status', return_value=SessionStatus.SCHEDULED):
         query_result = MagicMock()
         query_result.scalar_one_or_none.return_value = session
         mock_execute.return_value = query_result
         
-        with pytest.raises(HTTPException) as exc_info:
-            await sessions_service.get_session(test_session_id, test_admin_user, test_db)
-        
-        assert exc_info.value.status_code == 404
+        result = await sessions_service.get_session(test_session_id, test_admin_user, test_db)
+    
+    assert result is session
 
 
 @pytest.mark.asyncio

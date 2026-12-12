@@ -70,7 +70,6 @@ async def get_activity_assignments(
     Retrieve all assignments for a specific activity.
     
     Only administrators can view activity assignments.
-    Admin must own the activity (created it).
     Returns list of assignments with member details.
     """
     assignments = await activity_assignment_service.get_activity_assignments(
@@ -84,7 +83,7 @@ async def get_activity_assignments(
         {
             "assignment_id": str(assignment.id),
             "member_id": str(assignment.user_id),
-            "member_name": assignment.member.email.split('@')[0],  # Use email prefix as name
+            "member_name": assignment.member.full_name,
             "status": assignment.status.value,
             "assigned_at": assignment.created_at.isoformat()
         }
@@ -130,7 +129,7 @@ async def get_my_assignments(
             "title": assignment.activity.title,
             "priority": assignment.activity.priority.value,
             "status": assignment.status.value,
-            "due_time": None  # M13 doesn't include due dates
+            "due_time": assignment.activity.due_date.isoformat() if assignment.activity.due_date else None
         }
         for assignment in assignments
     ]
@@ -165,7 +164,10 @@ async def get_assignment(
     Get a single assignment by ID.
     
     Member can view their own assignments.
-    Admin can view assignments for activities they created.
+    Admin can view any assignment.
+    
+    `latest_review` carries the reviewer's remarks, so a member sent back to
+    work on an activity can read what needs to change.
     """
     assignment = await activity_assignment_service.get_assignment(
         assignment_id=assignment_id,
@@ -174,6 +176,8 @@ async def get_assignment(
         db=db
     )
     
+    latest_review = max(assignment.reviews, key=lambda r: r.reviewed_at, default=None)
+    
     return {
         "success": True,
         "message": "Assignment retrieved successfully.",
@@ -181,11 +185,18 @@ async def get_assignment(
             "assignment_id": str(assignment.id),
             "activity_id": str(assignment.activity_id),
             "member_id": str(assignment.user_id),
+            "member_name": assignment.member.full_name,
             "status": assignment.status.value,
             "started_at": assignment.started_at.isoformat() if assignment.started_at else None,
             "submitted_at": assignment.submitted_at.isoformat() if assignment.submitted_at else None,
             "verified_at": assignment.verified_at.isoformat() if assignment.verified_at else None,
-            "assigned_at": assignment.created_at.isoformat()
+            "assigned_at": assignment.created_at.isoformat(),
+            "latest_review": {
+                "decision": latest_review.decision.value,
+                "remarks": latest_review.remarks,
+                "reviewed_at": latest_review.reviewed_at.isoformat(),
+                "reviewer_name": latest_review.reviewer.full_name
+            } if latest_review else None
         }
     }
 
@@ -203,7 +214,6 @@ async def remove_assignment(
     Remove an assignment from a member.
     
     Only administrators can remove assignments.
-    Admin must own the activity.
     Cannot remove assignments that have been started.
     Only assignments in ASSIGNED status can be removed.
     """

@@ -2,14 +2,15 @@
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, File, Query, UploadFile
+from fastapi.responses import FileResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_db
 from app.core.security import get_current_user
 from app.models.user import User
 from app.schemas.progress import ProgressCreate, ProgressRead, ProgressTimelineItem
-from app.services import progress_service
+from app.services import evidence_service, progress_service
 
 router = APIRouter()
 
@@ -93,12 +94,13 @@ async def get_progress_timeline(
     Retrieve the complete progress timeline.
     
     Members can view their own progress.
-    Admins can view progress for activities they created.
+    Admins can view progress for any assignment.
     """
     progress_updates = await progress_service.get_progress_timeline(
         assignment_id=assignment_id,
         user_id=current_user.id,
-        db=db
+        db=db,
+        user_role=current_user.role
     )
     
     # Format response
@@ -268,6 +270,9 @@ async def get_evidence(
     Retrieve all evidence associated with an assignment.
     
     Contract: GET /assignments/{assignmentId}/evidence
+    
+    Open to the assigned member and to admins. Each `url` is a path under
+    /storage/evidence/ with a token that works for one hour.
     """
     from sqlalchemy import select
     from sqlalchemy.orm import joinedload
@@ -280,7 +285,6 @@ async def get_evidence(
         select(ActivityAssignment)
         .where(ActivityAssignment.id == assignment_id)
         .options(
-            joinedload(ActivityAssignment.activity),
             joinedload(ActivityAssignment.progress_updates).joinedload(ProgressUpdate.evidence_items)
         )
     )
@@ -293,7 +297,7 @@ async def get_evidence(
         )
     
     # Check authorization
-    if assignment.user_id != current_user.id and assignment.activity.created_by != current_user.id:
+    if current_user.role != "admin" and assignment.user_id != current_user.id:
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
             detail={"code": "NOT_AUTHORIZED", "message": "Not authorized to view this evidence"}
@@ -310,7 +314,7 @@ async def get_evidence(
             
             evidence_item = {
                 "id": str(evidence.id),
-                "url": evidence.file_path,
+                "url": evidence_service.create_evidence_link(evidence.file_path),
                 "file_size_bytes": evidence.file_size_bytes,
                 "mime_type": mime_type,
                 "captured_at": evidence.created_at.isoformat()
@@ -330,6 +334,20 @@ async def get_evidence(
             "videos": videos
         }
     }
+
+
+@router.get("/storage/evidence/{file_path:path}")
+async def get_evidence_file(
+    file_path: str,
+    token: str | None = Query(None, description="Token from the evidence list")
+):
+    """Open one evidence file, using a link from GET /assignments/{id}/evidence."""
+    file, media_type = evidence_service.open_evidence_link(file_path, token)
+    return FileResponse(
+        file,
+        media_type=media_type,
+        headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"}
+    )
 
 
 @router.delete(

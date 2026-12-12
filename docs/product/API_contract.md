@@ -729,15 +729,21 @@ It only submits the current GPS location.
 ```json
 [
   {
+    "id": "c3d4e5f6-0001-4a5b-9c6d-abcdef333333",
     "session_id": "b2c3d4e5-0001-4a5b-9c6d-abcdef111111",
     "session_title": "Workshop Attendance",
     "check_in_time": "2026-08-01T08:55:00Z",
+    "check_out_time": "2026-08-01T11:02:00Z",
+    "checked_out": true,
     "final_status": "present"
   },
   {
+    "id": "c3d4e5f6-0002-4a5b-9c6d-abcdef444444",
     "session_id": "b2c3d4e5-0002-4a5b-9c6d-abcdef222222",
     "session_title": "Volunteer Orientation",
     "check_in_time": "2026-08-05T09:02:00Z",
+    "check_out_time": null,
+    "checked_out": false,
     "final_status": "late"
   }
 ]
@@ -828,6 +834,8 @@ The client submits periodic GPS updates while monitoring is active.
 ### Business Rules
 
 - GPS updates occur every 15 seconds.
+- Members may only send locations for their own attendance; anything else returns 404.
+- Updates sent after checking out are rejected with 409 `ALREADY_CHECKED_OUT`.
 - Remaining outside for 10 seconds changes status to OUTSIDE.
 - Returning inside changes status to RETURNED.
 - Approved emergency exits may transition to LEFT.
@@ -840,9 +848,15 @@ The client submits periodic GPS updates while monitoring is active.
 
 Returns the current monitoring session.
 
+**Auth required:** Yes (admin, or the member the attendance belongs to; 404 for other members)
+
 ---
 
 ## GET /presence
+
+**Auth required:** Yes (admin only)
+
+Each event carries `attendance_id` and `user_name`.
 
 Optional filters:
 
@@ -1056,6 +1070,8 @@ Archived activities are read-only.
 - Priority is required.
 - Session association is optional.
 - Event template is optional.
+- `start_date`, `due_date`, `estimated_hours` and `instructions` are optional.
+- `due_date` cannot be before `start_date` (422 `INVALID_SCHEDULE`).
 
 ---
 
@@ -1081,6 +1097,16 @@ Archived activities are read-only.
 ## GET /activities/{activityId}
 
 Returns complete activity details.
+
+---
+
+## PATCH /activities/{activityId}
+
+Updates a draft activity. Send only the fields to change; `null` clears an optional field.
+
+**Auth required:** Yes (admin only)
+
+Published, cancelled and archived activities return 409 `ACTIVITY_PUBLISHED`.
 
 ---
 
@@ -1299,12 +1325,21 @@ Validation Rules:
       "title": "Stage Setup",
       "priority": "HIGH"
     },
-    "status": "IN_PROGRESS",
+    "member_name": "Asha Rao",
+    "status": "NEEDS_CHANGES",
     "started_at": "2026-09-01T09:05:00Z",
-    "submitted_at": null
+    "submitted_at": "2026-09-01T11:40:00Z",
+    "latest_review": {
+      "decision": "NEEDS_CHANGES",
+      "remarks": "Please upload a photo from the front entrance.",
+      "reviewed_at": "2026-09-01T12:10:00Z",
+      "reviewer_name": "Admin User"
+    }
   }
 }
 ```
+
+`latest_review` is `null` until the assignment has been reviewed.
 
 ---
 
@@ -1414,14 +1449,14 @@ Multipart Form Data
     "photos": [
       {
         "id": "uuid",
-        "url": "/media/photo1.jpg",
+        "url": "{assignmentId}/photo1.jpg?token=…",
         "captured_at": "2026-09-01T09:15:22Z"
       }
     ],
     "videos": [
       {
         "id": "uuid",
-        "url": "/media/video1.mp4",
+        "url": "{assignmentId}/video1.mp4?token=…",
         "duration_seconds": 42,
         "captured_at": "2026-09-01T09:18:40Z"
       }
@@ -1429,6 +1464,8 @@ Multipart Form Data
   }
 }
 ```
+
+Only the assigned member and administrators may list evidence. `url` is relative to `/storage/evidence/`. Each link opens one file and expires after an hour; the files cannot be opened without it (403).
 
 ---
 

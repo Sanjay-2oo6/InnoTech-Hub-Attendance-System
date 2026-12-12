@@ -3,7 +3,7 @@
 import pytest
 from uuid import uuid4
 from datetime import datetime, timezone
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 from types import SimpleNamespace
 from fastapi.testclient import TestClient
 
@@ -49,6 +49,8 @@ def create_mock_presence_event(attendance_id: uuid4, status: str = "ACTIVE", ins
     
     return SimpleNamespace(
         id=uuid4(),
+        attendance_id=attendance_id,
+        attendance_record=SimpleNamespace(member=SimpleNamespace(full_name="Asha Rao")),
         latitude=40.7128,
         longitude=-74.0060,
         accuracy=10.0,
@@ -366,65 +368,30 @@ def test_get_presence_timeline_success(mock_admin_user):
 
 
 def test_get_presence_timeline_empty(mock_admin_user):
-    """Test get_presence_timeline with no events (LINES 62-79)."""
-    attendance_id = uuid4()
-    session_id = uuid4()
-    member_id = uuid4()
-    
-    # Create mock attendance for empty timeline
-    attendance = SimpleNamespace(
-        id=attendance_id,
-        session_id=session_id,
-        member_id=member_id
-    )
-    
-    async def override_get_current_user():
-        return mock_admin_user
+    """A check-in with no presence events still has a (blank) timeline."""
+    from app.core.database import get_db
+    attendance = create_mock_attendance(uuid4(), uuid4())
     
     async def mock_get_db():
-        class MockDB:
-            async def execute(self, query):
-                class MockResult:
-                    def scalar_one_or_none(self):
-                        # Return None since events is empty, so db.execute() won't be called
-                        # But the API returns None for member_id/session_id when events is empty
-                        # This means the response will fail validation
-                        return None
-                return MockResult()
-        return MockDB()
+        db = MagicMock()
+        db.execute = AsyncMock(return_value=MagicMock(
+            scalar_one_or_none=MagicMock(return_value=attendance)
+        ))
+        return db
     
-    from app.core.database import get_db
-    app.dependency_overrides[get_current_user] = override_get_current_user
+    app.dependency_overrides[get_current_user] = lambda: mock_admin_user
     app.dependency_overrides[get_db] = mock_get_db
     
     try:
         with patch('app.api.presence.presence_service.get_presence_timeline') as mock_timeline:
-            # Return one event so the API queries for attendance
-            event = create_mock_presence_event(attendance_id, "ACTIVE", True)
-            mock_timeline.return_value = [event]
-            
-            # Update mock_get_db to return attendance
-            async def mock_get_db_with_attendance():
-                class MockDB:
-                    async def execute(self, query):
-                        class MockResult:
-                            def scalar_one_or_none(self):
-                                return attendance
-                        return MockResult()
-                return MockDB()
-            
-            app.dependency_overrides[get_db] = mock_get_db_with_attendance
-            
-            client = TestClient(app)
-            response = client.get(f"/presence/{attendance_id}")
-            
-            # COVERAGE: Lines 62-79 - with attendance
-            assert response.status_code == 200
-            data = response.json()
-            assert data["member_id"] == str(member_id)
-            assert data["session_id"] == str(session_id)
-            assert data["current_status"] == "ACTIVE"
-            assert len(data["events"]) == 1
+            mock_timeline.return_value = []
+            response = TestClient(app).get(f"/presence/{attendance.id}")
+        
+        assert response.status_code == 200
+        data = response.json()
+        assert data["member_id"] == str(attendance.member_id)
+        assert data["events"] == []
+        assert data["current_status"] is None
     finally:
         app.dependency_overrides.clear()
 

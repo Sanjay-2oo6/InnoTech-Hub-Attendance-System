@@ -46,9 +46,22 @@ async def get_session(
     current_user = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    """Get session detail with attendance records."""
+    """
+    Get session detail with attendance records.
+    
+    Admins see every attendee. A member sees only their own record: other
+    people's names, arrival times and distances are not theirs to read.
+    """
     session = await sessions_service.get_session(session_id, current_user, db)
-    return session
+    detail = SessionDetailRead.model_validate(session)
+    
+    if current_user.role != "admin":
+        detail.attendance_records = [
+            record for record in detail.attendance_records
+            if record.member_id == current_user.id
+        ]
+    
+    return detail
 
 
 @router.patch("/{session_id}/close", response_model=SessionRead)

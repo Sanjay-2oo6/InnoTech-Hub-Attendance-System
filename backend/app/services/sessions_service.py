@@ -155,9 +155,9 @@ async def get_sessions(user: User, db: AsyncSession) -> List[Session]:
         List of sessions with updated status
     """
     if user.role.value == "admin":
-        # Admin sees all their sessions
+        # Admins share one workspace: every admin sees every session
         result = await db.execute(
-            select(Session).where(Session.created_by == user.id).order_by(Session.created_at.desc())
+            select(Session).order_by(Session.created_at.desc())
         )
         sessions = result.scalars().all()
     else:
@@ -216,13 +216,6 @@ async def get_session(session_id: UUID, user: User, db: AsyncSession) -> Session
             detail={"code": "NOT_FOUND", "message": "Session not found"}
         )
     
-    # Admin must own the session
-    if user.role.value == "admin" and session.created_by != user.id:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "NOT_FOUND", "message": "Session not found or not owned by this admin"}
-        )
-    
     # Compute and update status
     computed_status = compute_session_status(session)
     if session.status != computed_status:
@@ -246,14 +239,14 @@ async def close_session(session_id: UUID, admin_id: UUID, db: AsyncSession) -> S
         Updated session
     """
     result = await db.execute(
-        select(Session).where(Session.id == session_id, Session.created_by == admin_id)
+        select(Session).where(Session.id == session_id)
     )
     session = result.scalar_one_or_none()
     
     if not session:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail={"code": "NOT_FOUND", "message": "Session not found or not owned by this admin"}
+            detail={"code": "NOT_FOUND", "message": "Session not found"}
         )
     
     if session.status == SessionStatus.CLOSED:

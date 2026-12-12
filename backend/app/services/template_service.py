@@ -177,18 +177,10 @@ async def update_template(
         
     Raises:
         HTTPException 404: Template not found
-        HTTPException 403: Not authorized
         HTTPException 409: Duplicate name
     """
     # Fetch template
     template = await get_template(db, template_id)
-    
-    # Verify ownership
-    if template.created_by != admin_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={"code": "NOT_AUTHORIZED", "message": "Not authorized to update this template"}
-        )
     
     # Check for duplicate name if changing name or event_type
     if data.name or data.event_type:
@@ -275,7 +267,6 @@ async def delete_template(
         
     Raises:
         HTTPException 404: Template not found
-        HTTPException 403: Not authorized
     """
     # Fetch template
     result = await db.execute(
@@ -288,13 +279,6 @@ async def delete_template(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "TEMPLATE_NOT_FOUND", "message": "Template not found"}
-        )
-    
-    # Verify ownership
-    if template.created_by != admin_id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail={"code": "NOT_AUTHORIZED", "message": "Not authorized to delete this template"}
         )
     
     await db.delete(template)

@@ -315,8 +315,8 @@ async def test_update_template_items(test_db, test_template, admin_token, overri
 
 
 @pytest.mark.asyncio
-async def test_update_template_not_owner(test_db, test_template, override_get_db):
-    """Test that non-owners cannot update templates."""
+async def test_update_template_by_another_admin(test_db, test_template, override_get_db):
+    """Test that any admin can update any template."""
     # Create a different admin user
     from app.models.user import User, UserRole
     
@@ -340,7 +340,7 @@ async def test_update_template_not_owner(test_db, test_template, override_get_db
             headers={"Authorization": f"Bearer {other_admin_token}"}
         )
         
-        assert response.status_code == 403
+        assert response.status_code == 200
 
 
 @pytest.mark.asyncio
@@ -378,8 +378,8 @@ async def test_delete_template_success(test_db, test_admin_user, admin_token, ov
 
 
 @pytest.mark.asyncio
-async def test_delete_template_not_owner(test_db, test_template, override_get_db):
-    """Test that non-owners cannot delete templates."""
+async def test_delete_template_by_another_admin(test_db, test_template, override_get_db):
+    """Test that any admin can delete any template."""
     from app.models.user import User, UserRole
     
     other_admin = User(
@@ -401,7 +401,7 @@ async def test_delete_template_not_owner(test_db, test_template, override_get_db
             headers={"Authorization": f"Bearer {other_admin_token}"}
         )
         
-        assert response.status_code == 403
+        assert response.status_code == 200
 
 
 @pytest.mark.asyncio

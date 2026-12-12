@@ -80,19 +80,21 @@ async def add_progress(
 async def get_progress_timeline(
     assignment_id: UUID,
     user_id: UUID,
-    db: AsyncSession
+    db: AsyncSession,
+    user_role: str = "member"
 ) -> List[ProgressUpdate]:
     """
     Get progress timeline for an assignment.
     
     Business rules:
     - Member can view their own progress
-    - Admin can view progress for assignments they created
+    - Admin can view progress for any assignment
     
     Args:
         assignment_id: Assignment ID
         user_id: User requesting timeline
         db: Database session
+        user_role: That user's role
         
     Returns:
         List of progress updates with evidence
@@ -115,8 +117,8 @@ async def get_progress_timeline(
             detail={"code": "ASSIGNMENT_NOT_FOUND", "message": "Assignment not found"}
         )
     
-    # Check authorization: member must own assignment OR admin must own activity
-    if assignment.user_id != user_id and assignment.activity.created_by != user_id:
+    # Check authorization: the assigned member, or any admin
+    if user_role != "admin" and assignment.user_id != user_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail={"code": "NOT_AUTHORIZED", "message": "Not authorized to view this progress"}
@@ -144,7 +146,7 @@ async def submit_for_review(
     
     Business rules:
     - Only the assigned member can submit
-    - Assignment must be IN_PROGRESS
+    - Assignment must be IN_PROGRESS, or NEEDS_CHANGES when resubmitting
     - At least one progress update required
     - At least one evidence item required
     - After submission, assignment becomes read-only for member
@@ -186,7 +188,7 @@ async def submit_for_review(
         )
     
     # Verify assignment is in progress
-    if assignment.status != AssignmentStatus.IN_PROGRESS:
+    if assignment.status not in (AssignmentStatus.IN_PROGRESS, AssignmentStatus.NEEDS_CHANGES):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail={

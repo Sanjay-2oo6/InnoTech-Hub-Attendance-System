@@ -453,28 +453,26 @@ async def test_get_activity_assignments_activity_not_found():
 
 
 @pytest.mark.asyncio
-async def test_get_activity_assignments_unauthorized():
-    """Test: 404 when admin doesn't own the activity."""
-    activity_id = uuid4()
-    admin_id = uuid4()
-    other_admin_id = uuid4()
-    
+async def test_get_activity_assignments_by_another_admin():
+    """Test: an admin sees the assignments of an activity another admin created."""
     mock_activity = MagicMock(spec=Activity)
-    mock_activity.created_by = other_admin_id
+    mock_activity.created_by = uuid4()
+    mock_assignment = MagicMock(spec=ActivityAssignment)
     
     mock_db = AsyncMock()
-    mock_result = MagicMock()
-    mock_result.scalar_one_or_none.return_value = mock_activity
-    mock_db.execute.return_value = mock_result
+    activity_result = MagicMock()
+    activity_result.scalar_one_or_none.return_value = mock_activity
+    assignments_result = MagicMock()
+    assignments_result.scalars.return_value.unique.return_value.all.return_value = [mock_assignment]
+    mock_db.execute.side_effect = [activity_result, assignments_result]
     
-    with pytest.raises(HTTPException) as exc_info:
-        await activity_assignment_service.get_activity_assignments(
-            activity_id=activity_id,
-            admin_id=admin_id,
-            db=mock_db
-        )
+    result = await activity_assignment_service.get_activity_assignments(
+        activity_id=uuid4(),
+        admin_id=uuid4(),
+        db=mock_db
+    )
     
-    assert exc_info.value.status_code == 404
+    assert result == [mock_assignment]
 
 
 @pytest.mark.asyncio
@@ -765,32 +763,25 @@ async def test_get_assignment_unauthorized_member():
 
 
 @pytest.mark.asyncio
-async def test_get_assignment_unauthorized_admin():
-    """Test: 404 when admin tries to view assignment for activity they didn't create."""
-    assignment_id = uuid4()
-    admin_id = uuid4()
-    other_admin_id = uuid4()
-    
-    mock_activity = MagicMock(spec=Activity)
-    mock_activity.created_by = other_admin_id
-    
+async def test_get_assignment_by_another_admin():
+    """Test: an admin can open an assignment for an activity another admin created."""
     mock_assignment = MagicMock(spec=ActivityAssignment)
-    mock_assignment.activity = mock_activity
+    mock_assignment.user_id = uuid4()
+    mock_assignment.activity = MagicMock(spec=Activity, created_by=uuid4())
     
     mock_db = AsyncMock()
     mock_result = MagicMock()
     mock_result.scalar_one_or_none.return_value = mock_assignment
     mock_db.execute.return_value = mock_result
     
-    with pytest.raises(HTTPException) as exc_info:
-        await activity_assignment_service.get_assignment(
-            assignment_id=assignment_id,
-            user_id=admin_id,
-            user_role="admin",
-            db=mock_db
-        )
+    result = await activity_assignment_service.get_assignment(
+        assignment_id=uuid4(),
+        user_id=uuid4(),
+        user_role="admin",
+        db=mock_db
+    )
     
-    assert exc_info.value.status_code == 404
+    assert result is mock_assignment
 
 
 # ============================================================================
@@ -854,31 +845,24 @@ async def test_remove_assignment_not_found():
 
 
 @pytest.mark.asyncio
-async def test_remove_assignment_unauthorized():
-    """Test: 404 when admin doesn't own the activity."""
-    assignment_id = uuid4()
-    admin_id = uuid4()
-    other_admin_id = uuid4()
-    
-    mock_activity = MagicMock(spec=Activity)
-    mock_activity.created_by = other_admin_id
-    
+async def test_remove_assignment_by_another_admin():
+    """Test: an admin can remove an assignment from another admin's activity."""
     mock_assignment = MagicMock(spec=ActivityAssignment)
-    mock_assignment.activity = mock_activity
+    mock_assignment.activity = MagicMock(spec=Activity, created_by=uuid4())
+    mock_assignment.status = AssignmentStatus.ASSIGNED
     
     mock_db = AsyncMock()
     mock_result = MagicMock()
     mock_result.scalar_one_or_none.return_value = mock_assignment
     mock_db.execute.return_value = mock_result
     
-    with pytest.raises(HTTPException) as exc_info:
-        await activity_assignment_service.remove_assignment(
-            assignment_id=assignment_id,
-            admin_id=admin_id,
-            db=mock_db
-        )
+    await activity_assignment_service.remove_assignment(
+        assignment_id=uuid4(),
+        admin_id=uuid4(),
+        db=mock_db
+    )
     
-    assert exc_info.value.status_code == 404
+    mock_db.delete.assert_awaited_once_with(mock_assignment)
 
 
 @pytest.mark.asyncio

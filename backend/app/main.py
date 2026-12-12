@@ -1,12 +1,9 @@
 ﻿"""FastAPI main application with M24 background processing."""
 
-import os
-from pathlib import Path
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
 from app.api import auth, sessions, attendance, attendance_photos, presence, reports, activities, assignments, progress, reviews, templates, blocks, notifications, tickets, activity_history, sync, users
@@ -60,11 +57,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-# Mount static evidence storage directory
-EVIDENCE_STORAGE_DIR = Path(os.getenv("EVIDENCE_STORAGE_PATH", "./storage/evidence"))
-EVIDENCE_STORAGE_DIR.mkdir(parents=True, exist_ok=True)
-app.mount("/storage/evidence", StaticFiles(directory=str(EVIDENCE_STORAGE_DIR)), name="evidence")
 
 # Register routers
 app.include_router(auth.router, prefix="/auth", tags=["Authentication"])

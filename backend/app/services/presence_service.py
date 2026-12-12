@@ -5,6 +5,7 @@ from typing import List, Optional
 from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from fastapi import HTTPException
 
 from app.models.presence_event import PresenceEvent, PresenceEventType, PresenceStatus
@@ -53,9 +54,19 @@ async def submit_location_update(
     accuracy: float,
     provider: str,
     captured_at: Optional[str],
+    member_id: UUID,
     db: AsyncSession
 ) -> dict:
-    """Submit location update and determine status."""
+    """
+    Submit location update and determine status.
+    
+    A member may only report a location for their own attendance, and only
+    until they check out.
+    
+    Raises:
+        404: Attendance not found, or it belongs to another member
+        409: Already checked out
+    """
     
     # Parse captured_at if provided
     captured_datetime = None
@@ -72,8 +83,13 @@ async def submit_location_update(
     )
     attendance = result.scalar_one_or_none()
     
-    if not attendance:
+    # Someone else's record gets the same answer as a missing one, so this
+    # endpoint does not confirm which attendance ids exist.
+    if not attendance or attendance.member_id != member_id:
         raise HTTPException(404, detail={"code": "NOT_FOUND", "message": "Attendance record not found"})
+    
+    if attendance.checked_out:
+        raise HTTPException(409, detail={"code": "ALREADY_CHECKED_OUT", "message": "You have already checked out of this session"})
     
     # Get session
     result = await db.execute(
@@ -137,19 +153,28 @@ async def list_presence_events(
         db: Database session
         
     Returns:
-        List of presence events
+        List of presence events, each with the participant's `user_name`
     """
-    query = select(PresenceEvent)
+    query = select(PresenceEvent).options(
+        selectinload(PresenceEvent.attendance_record).selectinload(AttendanceRecord.member)
+    )
+    
+    if session_id or member_id:
+        query = query.join(PresenceEvent.attendance_record)
     
     if session_id:
-        # Join through attendance records to filter by session
-        query = query.join(AttendanceRecord).where(AttendanceRecord.session_id == session_id)
+        query = query.where(AttendanceRecord.session_id == session_id)
     
     if member_id:
-        # Join through attendance records to filter by member
-        query = query.join(AttendanceRecord).where(AttendanceRecord.member_id == member_id)
+        query = query.where(AttendanceRecord.member_id == member_id)
     
     query = query.order_by(PresenceEvent.recorded_at.desc())
     
     result = await db.execute(query)
-    return result.scalars().all()
+    events = result.scalars().all()
+    
+    for event in events:
+        record = event.attendance_record
+        event.user_name = record.member.full_name if record and record.member else None
+    
+    return events

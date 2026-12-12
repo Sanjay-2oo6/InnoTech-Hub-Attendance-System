@@ -17,8 +17,21 @@
 
 ## [Unreleased]
 
+`API_contract.md` is updated for attendance history, presence, activities, assignments and evidence.
+
 ### Added
-- Nothing yet.
+- feat(attendance) Check-out button; a checked-in member can resume location sharing.
+- feat(activities) Assign and remove members from the activity page; start/due dates, hours and instructions are stored.
+- feat(reviews) The reviewer's remarks are shown to the member.
+
+### Changed
+- feat(access) Every administrator manages all sessions, activities, templates and reviews.
+- feat(activities) Draft activities can be edited (FR-31).
+
+### Fixed
+- fix(privacy) GPS history and other attendees' records are admin-only; members can only report their own location; evidence files need a signed link.
+- fix(attendance) Emergency leave works on any device; live monitoring shows participants.
+- fix(activities) Cancelling and archiving work; "Needs changes" keeps its own status so work can be resubmitted.
 
 ---
 

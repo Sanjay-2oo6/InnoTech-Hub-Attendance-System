@@ -464,7 +464,7 @@ async def check_out(
         provider="gps",
         captured_at=captured_at,
         inside_boundary=True,  # Check-out location not validated
-        status="ACTIVE"
+        status="COMPLETED"  # Live monitoring lists them as finished, not present
     )
     
     await db.commit()

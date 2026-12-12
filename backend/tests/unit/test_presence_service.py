@@ -325,7 +325,7 @@ async def test_submit_location_update_inside_boundary_geojson(mock_db):
     session_id = uuid4()
     
     # Create mock attendance record
-    mock_attendance = MagicMock(spec=AttendanceRecord)
+    mock_attendance = MagicMock(spec=AttendanceRecord, member_id=uuid4(), checked_out=False)
     mock_attendance.id = attendance_id
     mock_attendance.session_id = session_id
     
@@ -373,6 +373,7 @@ async def test_submit_location_update_inside_boundary_geojson(mock_db):
                 accuracy=10.0,
                 provider="gps",
                 captured_at="2024-01-15T10:00:00Z",
+                member_id=mock_attendance.member_id,
                 db=mock_db
             )
     
@@ -386,7 +387,7 @@ async def test_submit_location_update_outside_boundary_geojson(mock_db):
     attendance_id = uuid4()
     session_id = uuid4()
     
-    mock_attendance = MagicMock(spec=AttendanceRecord)
+    mock_attendance = MagicMock(spec=AttendanceRecord, member_id=uuid4(), checked_out=False)
     mock_attendance.id = attendance_id
     mock_attendance.session_id = session_id
     
@@ -419,6 +420,7 @@ async def test_submit_location_update_outside_boundary_geojson(mock_db):
                 accuracy=10.0,
                 provider="gps",
                 captured_at="2024-01-15T10:00:00Z",
+                member_id=mock_attendance.member_id,
                 db=mock_db
             )
     
@@ -432,7 +434,7 @@ async def test_submit_location_update_inside_boundary_captured_points(mock_db):
     attendance_id = uuid4()
     session_id = uuid4()
     
-    mock_attendance = MagicMock(spec=AttendanceRecord)
+    mock_attendance = MagicMock(spec=AttendanceRecord, member_id=uuid4(), checked_out=False)
     mock_attendance.id = attendance_id
     mock_attendance.session_id = session_id
     
@@ -470,6 +472,7 @@ async def test_submit_location_update_inside_boundary_captured_points(mock_db):
                 accuracy=5.0,
                 provider="network",
                 captured_at="2024-01-15T10:00:00Z",
+                member_id=mock_attendance.member_id,
                 db=mock_db
             )
     
@@ -481,6 +484,7 @@ async def test_submit_location_update_inside_boundary_captured_points(mock_db):
 async def test_submit_location_update_attendance_not_found(mock_db):
     """Test: 404 error when attendance record not found."""
     attendance_id = uuid4()
+    mock_attendance = MagicMock(spec=AttendanceRecord, member_id=uuid4(), checked_out=False)
     
     mock_result = MagicMock()
     mock_result.scalar_one_or_none.return_value = None
@@ -494,6 +498,7 @@ async def test_submit_location_update_attendance_not_found(mock_db):
             accuracy=10.0,
             provider="gps",
             captured_at="2024-01-15T10:00:00Z",
+            member_id=mock_attendance.member_id,
             db=mock_db
         )
     
@@ -507,7 +512,7 @@ async def test_submit_location_update_invalid_captured_at_format(mock_db):
     attendance_id = uuid4()
     session_id = uuid4()
     
-    mock_attendance = MagicMock(spec=AttendanceRecord)
+    mock_attendance = MagicMock(spec=AttendanceRecord, member_id=uuid4(), checked_out=False)
     mock_attendance.id = attendance_id
     mock_attendance.session_id = session_id
     
@@ -540,6 +545,7 @@ async def test_submit_location_update_invalid_captured_at_format(mock_db):
                 accuracy=10.0,
                 provider="gps",
                 captured_at="invalid-date-format",  # Invalid format
+                member_id=mock_attendance.member_id,
                 db=mock_db
             )
     
@@ -553,7 +559,7 @@ async def test_submit_location_update_none_captured_at(mock_db):
     attendance_id = uuid4()
     session_id = uuid4()
     
-    mock_attendance = MagicMock(spec=AttendanceRecord)
+    mock_attendance = MagicMock(spec=AttendanceRecord, member_id=uuid4(), checked_out=False)
     mock_attendance.id = attendance_id
     mock_attendance.session_id = session_id
     
@@ -586,6 +592,7 @@ async def test_submit_location_update_none_captured_at(mock_db):
                 accuracy=10.0,
                 provider="gps",
                 captured_at=None,
+                member_id=mock_attendance.member_id,
                 db=mock_db
             )
     
@@ -598,7 +605,7 @@ async def test_submit_location_update_records_presence_event(mock_db):
     attendance_id = uuid4()
     session_id = uuid4()
     
-    mock_attendance = MagicMock(spec=AttendanceRecord)
+    mock_attendance = MagicMock(spec=AttendanceRecord, member_id=uuid4(), checked_out=False)
     mock_attendance.id = attendance_id
     mock_attendance.session_id = session_id
     
@@ -631,6 +638,7 @@ async def test_submit_location_update_records_presence_event(mock_db):
                 accuracy=10.0,
                 provider="gps",
                 captured_at="2024-01-15T10:00:00Z",
+                member_id=mock_attendance.member_id,
                 db=mock_db
             )
             

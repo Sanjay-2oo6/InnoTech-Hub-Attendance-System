@@ -257,7 +257,7 @@ async def test_request_changes_success(test_db, test_assignment_under_review, ad
         assert response.status_code == 200
         data = response.json()
         assert data["success"] is True
-        assert data["data"]["status"] == "IN_PROGRESS"
+        assert data["data"]["status"] == "NEEDS_CHANGES"
 
 
 @pytest.mark.asyncio

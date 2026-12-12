@@ -172,155 +172,8 @@ async def generate_attendance_excel_without_owner_check(session_id: UUID, db: As
 
 
 async def generate_attendance_excel(session_id: UUID, admin_id: UUID, db: AsyncSession) -> BytesIO:
-    """
-    Generate Excel attendance report with Phase 2 data.
-    Legacy function with admin ownership check - kept for backward compatibility.
-    """
-    
-    # Get session with admin ownership check
-    result = await db.execute(
-        select(Session).where(Session.id == session_id, Session.created_by == admin_id)
-    )
-    session = result.scalar_one_or_none()
-    
-    if not session:
-        raise HTTPException(404, detail={"code": "NOT_FOUND", "message": "Session not found"})
-    
-    # Get attendance records with user info
-    result = await db.execute(
-        select(AttendanceRecord, User)
-        .join(User, AttendanceRecord.member_id == User.id)
-        .where(AttendanceRecord.session_id == session_id)
-        .order_by(AttendanceRecord.check_in_time)
-    )
-    records = result.all()
-    
-    # Create workbook
-    wb = Workbook()
-    
-    # === Sheet 1: Attendance Summary (Enhanced with Phase 2) ===
-    ws1 = wb.active
-    ws1.title = "Attendance Summary"
-    
-    # Headers
-    headers = [
-        "Member ID", "Name", "Session", "Date",
-        "Check-in Time", "Check-out Time",
-        "Total Duration (min)", "Inside Duration (min)", "Outside Duration (min)",
-        "GPS Accuracy (m)", "Final Status", "Checked Out"
-    ]
-    ws1.append(headers)
-    
-    # Style headers
-    for cell in ws1[1]:
-        cell.font = Font(bold=True)
-        cell.alignment = Alignment(horizontal='center')
-    
-    # Data rows
-    for attendance, user in records:
-        # Calculate inside duration
-        inside_duration = None
-        if attendance.attendance_duration_minutes and attendance.outside_duration_minutes is not None:
-            inside_duration = attendance.attendance_duration_minutes - attendance.outside_duration_minutes
-        
-        ws1.append([
-            str(attendance.member_id),
-            user.full_name,
-            session.title,
-            str(session.date),
-            str(attendance.check_in_time) if attendance.check_in_time else "",
-            str(attendance.check_out_time) if attendance.check_out_time else "",
-            attendance.attendance_duration_minutes if attendance.attendance_duration_minutes else "",
-            inside_duration if inside_duration is not None else "",
-            attendance.outside_duration_minutes if attendance.outside_duration_minutes is not None else "",
-            attendance.gps_accuracy_meters,
-            attendance.final_status.value,
-            "Yes" if attendance.checked_out else "No"
-        ])
-    
-    # === Sheet 2: Presence Events (Phase 2 New) ===
-    ws2 = wb.create_sheet("Presence Events")
-    
-    # Headers
-    event_headers = [
-        "Member ID", "Member Name", "Attendance ID",
-        "Event Type", "Timestamp", "Latitude", "Longitude",
-        "GPS Accuracy (m)", "Inside Boundary", "Status"
-    ]
-    ws2.append(event_headers)
-    
-    # Style headers
-    for cell in ws2[1]:
-        cell.font = Font(bold=True)
-        cell.alignment = Alignment(horizontal='center')
-    
-    # Get all presence events for this session
-    for attendance, user in records:
-        # Get presence events for this attendance
-        events_result = await db.execute(
-            select(PresenceEvent)
-            .where(PresenceEvent.attendance_id == attendance.id)
-            .order_by(PresenceEvent.recorded_at)
-        )
-        events = events_result.scalars().all()
-        
-        for event in events:
-            ws2.append([
-                str(attendance.member_id),
-                user.full_name,
-                str(attendance.id),
-                event.event_type.value,
-                str(event.recorded_at),
-                event.latitude,
-                event.longitude,
-                event.accuracy if event.accuracy else "",
-                "Yes" if event.inside_boundary else "No",
-                event.status.value if event.status else ""
-            ])
-    
-    # === Sheet 3: Photo Evidence ===
-    ws3 = wb.create_sheet("Photo Evidence")
-    
-    # Headers
-    photo_headers = ["Member ID", "Member Name", "Session ID", "Photo Reference", "Capture Time"]
-    ws3.append(photo_headers)
-    
-    # Style headers
-    for cell in ws3[1]:
-        cell.font = Font(bold=True)
-        cell.alignment = Alignment(horizontal='center')
-    
-    # Data rows
-    for attendance, user in records:
-        ws3.append([
-            str(attendance.member_id),
-            user.full_name,
-            str(session_id),
-            attendance.photo_path,
-            str(attendance.check_in_time)
-        ])
-    
-    # Auto-adjust column widths for all sheets
-    for ws in [ws1, ws2, ws3]:
-        for column in ws.columns:
-            max_length = 0
-            column_letter = column[0].column_letter
-            for cell in column:
-                try:
-                    if len(str(cell.value)) > max_length:
-                        max_length = len(str(cell.value))
-                except:
-                    pass
-            adjusted_width = min(max_length + 2, 50)
-            ws.column_dimensions[column_letter].width = adjusted_width
-    
-    # Save to BytesIO
-    output = BytesIO()
-    wb.save(output)
-    output.seek(0)
-    
-    return output
-
+    """Generate Excel attendance report. Any admin can export any session."""
+    return await generate_attendance_excel_without_owner_check(session_id, db)
 
 
 async def generate_activity_report_excel(activity_id: UUID, admin_id: UUID, db: AsyncSession) -> BytesIO:
@@ -332,7 +185,7 @@ async def generate_activity_report_excel(activity_id: UUID, admin_id: UUID, db: 
     
     # Get activity
     result = await db.execute(
-        select(Activity).where(Activity.id == activity_id, Activity.created_by == admin_id)
+        select(Activity).where(Activity.id == activity_id)
     )
     activity = result.scalar_one_or_none()
     
@@ -523,7 +376,7 @@ async def generate_activities_bulk_excel(
     """
     
     # Build query with filters
-    query = select(Activity).where(Activity.created_by == admin_id)
+    query = select(Activity)
     
     if event_id:
         query = query.where(Activity.session_id == event_id)
