@@ -98,9 +98,12 @@ describe('attendanceService', () => {
     mockedApi.get.mockResolvedValue({
       data: [
         {
+          id: 'att1',
           session_id: 's1',
           session_title: 'Cleanup',
           check_in_time: '2026-08-01T09:15:00Z',
+          check_out_time: null,
+          checked_out: false,
           final_status: 'present',
         },
       ],
@@ -109,6 +112,20 @@ describe('attendanceService', () => {
     const result = await attendanceService.getAttendanceHistory()
     expect(mockedApi.get).toHaveBeenCalledWith('/attendance/history')
     expect(result[0].session_id).toBe('s1')
+  })
+
+  it('checks out via POST /attendance/check-out', async () => {
+    const { attendanceService } = await import('./attendance-service')
+    mockedApi.post.mockResolvedValue({ data: { id: 'att1' } })
+
+    await attendanceService.checkOut('att1', { latitude: 17.4, longitude: 78.5, accuracy: 9 })
+
+    expect(mockedApi.post).toHaveBeenCalledWith('/attendance/check-out', {
+      attendance_id: 'att1',
+      latitude: 17.4,
+      longitude: 78.5,
+      accuracy: 9,
+    })
   })
 })
 
@@ -221,46 +238,68 @@ describe('ticketService', () => {
 })
 
 describe('activityManagementService', () => {
-  it('lists eligible volunteers from the activity endpoint', async () => {
+  it('assigns members and reports how many were added', async () => {
+    const { activityManagementService } = await import('./activity-management-service')
+    mockedApi.post.mockResolvedValue(envelope({ activity_id: 'a1', assigned_members: 2 }))
+
+    expect(await activityManagementService.assignMembers('a1', ['u1', 'u2'])).toBe(2)
+    expect(mockedApi.post).toHaveBeenCalledWith('/activities/a1/assign', {
+      member_ids: ['u1', 'u2'],
+    })
+  })
+
+  it('reads the assigned members out of the envelope', async () => {
     const { activityManagementService } = await import('./activity-management-service')
     mockedApi.get.mockResolvedValue(
-      envelope([{ id: 'u2', name: 'John', email: 'j@x.c' }]),
+      envelope([
+        {
+          assignment_id: 'as1',
+          member_id: 'u1',
+          member_name: 'Asha Rao',
+          status: 'ASSIGNED',
+          assigned_at: '2026-08-01T09:15:00Z',
+        },
+      ]),
     )
 
-    const result = await activityManagementService.getEligibleVolunteers('a1')
-
-    expect(mockedApi.get).toHaveBeenCalledWith('/activities/a1/eligible-volunteers')
-    expect(result).toEqual([{ id: 'u2', name: 'John', email: 'j@x.c' }])
+    expect(await activityManagementService.getActivityAssignments('a1')).toEqual([
+      expect.objectContaining({
+        id: 'as1',
+        assigned_to_user_id: 'u1',
+        assigned_to_name: 'Asha Rao',
+        status: 'ASSIGNED',
+      }),
+    ])
   })
 
-  it('tolerates a bare array (no envelope) and a malformed body', async () => {
+  it("carries the reviewer's remarks on the assignment", async () => {
     const { activityManagementService } = await import('./activity-management-service')
+    mockedApi.get.mockResolvedValue(
+      envelope({
+        assignment_id: 'as1',
+        activity_id: 'a1',
+        member_id: 'u1',
+        member_name: 'Asha Rao',
+        status: 'NEEDS_CHANGES',
+        started_at: null,
+        submitted_at: null,
+        verified_at: null,
+        assigned_at: '2026-08-01T09:15:00Z',
+        latest_review: {
+          decision: 'NEEDS_CHANGES',
+          remarks: 'Photo is blurred',
+          reviewed_at: '2026-08-02T09:15:00Z',
+          reviewer_name: 'Admin',
+        },
+      }),
+    )
 
-    mockedApi.get.mockResolvedValue({ data: [{ id: 'u1', name: 'A', email: 'a@x.c' }] })
-    expect(await activityManagementService.getEligibleVolunteers('a1')).toHaveLength(1)
-
-    mockedApi.get.mockResolvedValue({ data: null })
-    expect(await activityManagementService.getEligibleVolunteers('a1')).toEqual([])
-  })
-
-  it('posts a bulk assignment and returns the created/failed/errors result', async () => {
-    const { activityManagementService } = await import('./activity-management-service')
-    mockedApi.post.mockResolvedValue({
-      data: {
-        created: [{ id: 'as1' }],
-        failed: ['u2'],
-        errors: [{ user_id: 'u2', reason: 'already assigned' }],
-      },
+    expect(await activityManagementService.getAssignmentDetail('as1')).toMatchObject({
+      assigned_to_name: 'Asha Rao',
+      review_status: 'NEEDS_CHANGES',
+      admin_remarks: 'Photo is blurred',
+      verified_by_name: undefined,
     })
-
-    const result = await activityManagementService.assignMultipleVolunteers('a1', ['u1', 'u2'])
-
-    expect(mockedApi.post).toHaveBeenCalledWith(
-      '/activities/a1/assignments/bulk',
-      expect.objectContaining({ user_ids: ['u1', 'u2'] }),
-    )
-    expect(result.created).toHaveLength(1)
-    expect(result.errors[0].reason).toBe('already assigned')
   })
 })
 

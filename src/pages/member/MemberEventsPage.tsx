@@ -4,6 +4,7 @@ import { AlertCircle, CalendarDays, CheckCircle2, ClipboardCheck, History } from
 import { useEvents } from '@/hooks/use-events'
 import { useAttendanceHistory } from '@/hooks/use-attendance'
 import { PageHeader } from '@/pages/PageHeader'
+import { CheckOutButton } from '@/components/attendance/CheckOutButton'
 import { EventFilterBar } from '@/components/events/EventFilterBar'
 import { Pagination } from '@/components/common/Pagination'
 import { Button } from '@/components/ui/button'
@@ -24,6 +25,8 @@ import {
   getTimeUntilEventEnd,
   isEventActive,
 } from '@/lib/event-utils'
+import { emergencyRequestPath, formatAttendanceTime } from '@/lib/attendance-utils'
+import type { AttendanceHistoryItem } from '@/types/attendance'
 import type { EventSummary } from '@/types/event'
 
 /**
@@ -49,9 +52,13 @@ export function MemberEventsPage() {
 
   const allEvents = useMemo(() => eventsQuery.data ?? [], [eventsQuery.data])
 
-  /** Sessions this member has already checked into, by session id. */
-  const checkedInSessionIds = useMemo(
-    () => new Set((historyQuery.data ?? []).map((record) => record.session_id)),
+  /**
+   * This member's attendance records, by session id. They come from the
+   * backend rather than this browser's storage, so checking out and emergency
+   * leave work on any device, not only the one used to check in.
+   */
+  const attendanceBySession = useMemo(
+    () => new Map((historyQuery.data ?? []).map((record) => [record.session_id, record])),
     [historyQuery.data],
   )
 
@@ -118,10 +125,10 @@ export function MemberEventsPage() {
                 {getTimeUntilEventEnd(activeEvent.end_time)}
               </p>
             </div>
-            {checkedInSessionIds.has(activeEvent.id) ? (
+            {attendanceBySession.has(activeEvent.id) ? (
               <Badge className="bg-success/10 text-success">
                 <CheckCircle2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-                Checked in
+                {attendanceBySession.get(activeEvent.id)?.checked_out ? 'Checked out' : 'Checked in'}
               </Badge>
             ) : (
               <Button onClick={() => navigate(`/member/check-in/${activeEvent.id}`)}>
@@ -136,9 +143,9 @@ export function MemberEventsPage() {
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <StatTile label="Open now" value={openCount} />
         <StatTile label="Completed" value={completedCount} />
-        <StatTile label="Your check-ins" value={checkedInSessionIds.size} />
+        <StatTile label="Your check-ins" value={attendanceBySession.size} />
         <Card className="flex items-center justify-center p-3">
-          <Button asChild variant="ghost" size="sm">
+          <Button asChild variant="ghost" size="sm" className="h-auto whitespace-normal">
             <Link to="/member/attendance">
               <History className="mr-2 h-4 w-4" aria-hidden="true" />
               Participation history
@@ -179,7 +186,7 @@ export function MemberEventsPage() {
               <MemberEventCard
                 key={event.id}
                 event={event}
-                hasCheckedIn={checkedInSessionIds.has(event.id)}
+                attendance={attendanceBySession.get(event.id)}
                 onCheckIn={() => navigate(`/member/check-in/${event.id}`)}
               />
             ))}
@@ -216,17 +223,22 @@ function StatTile({ label, value }: { label: string; value: number }) {
 
 function MemberEventCard({
   event,
-  hasCheckedIn,
+  attendance,
   onCheckIn,
 }: {
   event: EventSummary
-  hasCheckedIn: boolean
+  /** This member's record for the session, if they have checked in. */
+  attendance?: AttendanceHistoryItem
   onCheckIn: () => void
 }) {
   const navigate = useNavigate()
-  const canCheckIn = event.status === 'open' && !hasCheckedIn
-  // ISSUE #4 FIX: Show emergency leave button for active sessions where user has checked in
-  const canRequestEmergencyLeave = event.status === 'open' && hasCheckedIn && isEventActive(event.start_time, event.end_time)
+  const canCheckIn = event.status === 'open' && !attendance
+  // Checked in to a session that is still running: they can leave it
+  const isAttending =
+    event.status === 'open' &&
+    !!attendance &&
+    !attendance.checked_out &&
+    isEventActive(event.start_time, event.end_time)
 
   // Navigate to activities filtered by this session
   const handleCardClick = () => {
@@ -258,48 +270,39 @@ function MemberEventCard({
           </p>
         </div>
 
-        <div className="mt-auto border-t pt-3 space-y-2">
-          {hasCheckedIn ? (
+        {/* The card itself is a link to the session's activities; these are not. */}
+        <div className="mt-auto space-y-2 border-t pt-3" onClick={(e) => e.stopPropagation()}>
+          {attendance ? (
             <>
               <p className="flex items-center gap-2 text-sm text-success">
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                You checked in
+                {attendance.check_out_time
+                  ? `You checked out at ${formatAttendanceTime(attendance.check_out_time)}`
+                  : 'You checked in'}
               </p>
-              {canRequestEmergencyLeave && (
-                <Button 
-                  size="sm" 
-                  variant="outline"
-                  className="w-full text-orange-600 border-orange-300 hover:bg-orange-50" 
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    // ISSUE #2 FIX: Get attendance_id from localStorage and navigate to emergency form
-                    try {
-                      const attendanceMap = JSON.parse(localStorage.getItem('attendance_ids') || '{}')
-                      const attendanceId = attendanceMap[event.id]
-                      if (attendanceId) {
-                        navigate(`/member/emergency-request?attendance_id=${attendanceId}&session_title=${encodeURIComponent(event.title)}`)
-                      } else {
-                        // Fallback: attendance_id not found
-                        alert('Unable to find check-in record. Please try checking in again.')
-                      }
-                    } catch {
-                      alert('An error occurred. Please try again.')
-                    }
-                  }}
-                >
-                  Request Emergency Leave
-                </Button>
+              {isAttending && (
+                <>
+                  <Button size="sm" className="w-full" onClick={onCheckIn}>
+                    Share my location
+                  </Button>
+                  <CheckOutButton
+                    attendanceId={attendance.id}
+                    sessionTitle={event.title}
+                    className="w-full"
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-auto min-h-9 w-full whitespace-normal border-orange-300 text-orange-600 hover:bg-orange-50"
+                    onClick={() => navigate(emergencyRequestPath(attendance))}
+                  >
+                    Request Emergency Leave
+                  </Button>
+                </>
               )}
             </>
           ) : canCheckIn ? (
-            <Button 
-              size="sm" 
-              className="w-full" 
-              onClick={(e) => {
-                e.stopPropagation() // Prevent card click when checking in
-                onCheckIn()
-              }}
-            >
+            <Button size="sm" className="w-full" onClick={onCheckIn}>
               Check in
             </Button>
           ) : (

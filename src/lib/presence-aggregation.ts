@@ -28,6 +28,8 @@ import type {
 export interface ContractPresenceEvent {
   id?: string
   attendance_id: string
+  /** What happened; `status` is the state it left the participant in. */
+  event_type?: 'CHECK_IN' | 'LOCATION_UPDATE' | 'LEFT' | 'RETURNED' | 'CHECK_OUT' | 'DISCONNECTED'
   status:
     | 'CHECK_IN'
     | 'PRESENCE_OK'
@@ -39,19 +41,33 @@ export interface ContractPresenceEvent {
     | 'DISCONNECTED'
     | 'COMPLETED'
   inside_boundary?: boolean
-  captured_at?: string
+  /** When the server received it. */
+  recorded_at?: string
+  /** When the device took the reading. Absent on check-in events. */
+  captured_at?: string | null
   latitude?: number
   longitude?: number
   accuracy?: number
   provider?: string
   timestamp?: string
   /** Present when the backend joins the volunteer; falls back to the id. */
-  user_name?: string
+  user_name?: string | null
 }
 
-/** Normalise the two timestamp spellings the contract uses. */
+/**
+ * When an event happened. Server time comes first: it is on every event, and
+ * ordering by device clocks would let a phone with the wrong time appear to
+ * have moved before it checked in.
+ */
 export function eventTime(event: ContractPresenceEvent): string {
-  return event.captured_at ?? event.timestamp ?? ''
+  return event.recorded_at ?? event.captured_at ?? event.timestamp ?? ''
+}
+
+/** The name of what happened: arriving and leaving matter more than the state after. */
+function timelineStatus(event: ContractPresenceEvent): string {
+  return event.event_type === 'CHECK_IN' || event.event_type === 'CHECK_OUT'
+    ? event.event_type
+    : event.status
 }
 
 export function mapStatusToPresenceState(status: string): PresenceState {
@@ -117,7 +133,7 @@ export function mapStatusToMessage(status: string): string {
 
 /** Display name for a participant, falling back to a short id. */
 function participantName(event: ContractPresenceEvent): string {
-  return event.user_name ?? `Participant ${event.id?.slice(0, 8) ?? 'Unknown'}`
+  return event.user_name ?? `Participant ${event.attendance_id.slice(0, 8)}`
 }
 
 /**
@@ -175,9 +191,23 @@ export interface AggregationOptions {
 
 const DEFAULT_STALE_AFTER_SECONDS = 300
 
+/** When each participant was first seen, which is when they checked in. */
+function firstSeenPerParticipant(events: readonly ContractPresenceEvent[]): Map<string, string> {
+  const first = new Map<string, string>()
+  for (const event of events) {
+    const time = eventTime(event)
+    const existing = first.get(event.attendance_id)
+    if (isValidTimestamp(time) && (!existing || new Date(time) < new Date(existing))) {
+      first.set(event.attendance_id, time)
+    }
+  }
+  return first
+}
+
 export function toParticipantPresence(
   event: ContractPresenceEvent,
   options: AggregationOptions = {},
+  checkInTime: string = eventTime(event),
 ): ParticipantPresence {
   const now = options.now ?? new Date()
   const staleAfter = options.staleAfterSeconds ?? DEFAULT_STALE_AFTER_SECONDS
@@ -209,9 +239,10 @@ export function toParticipantPresence(
     user_id: event.attendance_id,
     user_name: participantName(event),
     status: state,
-    check_in_time: lastSeen,
+    check_in_time: checkInTime,
     last_location_time: lastSeen,
-    duration_seconds: age,
+    // Time on site: until they left, or until now if they have not.
+    duration_seconds: secondsSince(checkInTime, state === 'left' ? new Date(lastSeen) : now),
     is_verified: event.inside_boundary !== false,
     warning_level: warning,
   }
@@ -228,8 +259,9 @@ export function groupPresenceByStatus(
     completed: [],
   }
 
+  const checkIns = firstSeenPerParticipant(events)
   for (const event of latestEventPerParticipant(events).values()) {
-    const participant = toParticipantPresence(event, options)
+    const participant = toParticipantPresence(event, options, checkIns.get(event.attendance_id))
     switch (participant.status) {
       case 'present':
         summary.present.push(participant)
@@ -255,11 +287,11 @@ export function buildPresenceTimeline(
   return events
     .map((event, index) => ({
       id: event.id ?? `presence-${event.attendance_id}-${index}`,
-      event_type: mapStatusToTimelineType(event.status),
+      event_type: mapStatusToTimelineType(timelineStatus(event)),
       user_id: event.attendance_id,
       user_name: participantName(event),
       timestamp: eventTime(event),
-      message: mapStatusToMessage(event.status),
+      message: mapStatusToMessage(timelineStatus(event)),
       details: {
         inside_boundary: event.inside_boundary,
         latitude: event.latitude,

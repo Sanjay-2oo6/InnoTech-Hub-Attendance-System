@@ -1,19 +1,16 @@
 /**
  * Bulk Assignment Dialog — Phase 3 Milestone 13
  *
- * Admins select members and assign them to an activity. The backend is the
- * authority on conflicts: it returns which assignments it created and which it
- * refused (with a reason), and this dialog reports that result faithfully
- * rather than assuming success. On a partial failure the members that could not
- * be assigned stay selected so the admin can read the reason and retry, while
- * the ones that succeeded drop out.
+ * Admins select members and assign them to an activity. The backend assigns
+ * the whole selection or none of it, so a refusal leaves the selection in place
+ * with the reason shown.
  *
  * A single-member selection is the "individual assignment" path.
  */
 
 import { useEffect, useMemo, useState } from 'react'
-import { AlertCircle, AlertTriangle, Check, Loader2, Users, X } from 'lucide-react'
-import { useAssignMultiple } from '@/hooks/use-activity-management'
+import { AlertCircle, AlertTriangle, Check, Users } from 'lucide-react'
+import { useAssignMembers } from '@/hooks/use-activity-management'
 import { isApiError } from '@/lib/api'
 import type { Assignment } from '@/types/activity'
 import { Button } from '@/components/ui/button'
@@ -30,13 +27,7 @@ interface BulkAssignmentDialogProps {
   onSuccess: () => void
 }
 
-interface BulkResult {
-  created: Assignment[]
-  failed: string[]
-  errors: Array<{ user_id: string; reason: string }>
-}
-
-type Step = 'select' | 'confirm' | 'results'
+type Step = 'select' | 'confirm'
 
 export function BulkAssignmentDialog({
   activityId,
@@ -49,8 +40,7 @@ export function BulkAssignmentDialog({
   const [selectedMembers, setSelectedMembers] = useState<string[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [step, setStep] = useState<Step>('select')
-  const [result, setResult] = useState<BulkResult | null>(null)
-  const assignMutation = useAssignMultiple(activityId)
+  const assignMutation = useAssignMembers(activityId)
 
   // Escape closes the dialog (unless a request is in flight).
   useEffect(() => {
@@ -98,29 +88,13 @@ export function BulkAssignmentDialog({
     )
   }
 
-  async function handleAssign() {
-    const res = (await assignMutation.mutateAsync({ user_ids: selectedMembers })) as BulkResult
-    setResult(res)
-
-    const failedIds = res.failed ?? res.errors?.map((e) => e.user_id) ?? []
-    if (failedIds.length === 0) {
-      // Everyone assigned — refresh the parent and close.
-      onSuccess()
-      return
-    }
-
-    // Partial failure: keep only the failed members selected so the admin can
-    // read the reason and retry; the succeeded ones are already assigned.
-    setSelectedMembers(failedIds)
-    setStep('results')
+  function handleAssign() {
+    assignMutation.mutate(selectedMembers, { onSuccess })
   }
-
-  const errorFor = (userId: string) =>
-    result?.errors?.find((e) => e.user_id === userId)?.reason ?? 'Could not be assigned.'
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/40 p-4"
+      className="fixed inset-0 z-50 !m-0 flex items-center justify-center bg-foreground/40 p-4"
       onClick={() => !assignMutation.isPending && onClose()}
     >
       <Card
@@ -150,46 +124,7 @@ export function BulkAssignmentDialog({
             </Alert>
           )}
 
-          {step === 'results' && result ? (
-            <>
-              <Alert variant={result.created.length > 0 ? 'default' : 'destructive'}>
-                <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-                <AlertDescription>
-                  {result.created.length > 0
-                    ? `${result.created.length} assigned. ${selectedMembers.length} could not be assigned:`
-                    : 'None could be assigned:'}
-                </AlertDescription>
-              </Alert>
-
-              <ul className="space-y-1">
-                {selectedMembersData.map((member) => (
-                  <li
-                    key={member.id}
-                    className="flex items-start gap-2 rounded border border-destructive/30 bg-destructive/5 p-2 text-sm"
-                  >
-                    <X className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
-                    <span>
-                      <span className="font-medium">{member.name}</span> — {errorFor(member.id)}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-
-              <p className="text-xs text-muted-foreground">
-                The backend rejected these assignments. Resolve the conflict (for example, the
-                member may already be assigned) and retry, or close.
-              </p>
-
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={onSuccess}>
-                  Done
-                </Button>
-                <Button onClick={() => setStep('confirm')} disabled={selectedMembers.length === 0}>
-                  Retry {selectedMembers.length}
-                </Button>
-              </div>
-            </>
-          ) : step === 'confirm' ? (
+          {step === 'confirm' ? (
             <>
               <Alert>
                 <AlertCircle className="h-4 w-4" aria-hidden="true" />
@@ -225,7 +160,6 @@ export function BulkAssignmentDialog({
                   Back
                 </Button>
                 <Button onClick={handleAssign} disabled={assignMutation.isPending} loading={assignMutation.isPending}>
-                  {assignMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
                   Confirm assignment
                 </Button>
               </div>
@@ -268,9 +202,11 @@ export function BulkAssignmentDialog({
                 <div className="max-h-64 overflow-y-auto rounded-lg border">
                   {filteredMembers.length === 0 ? (
                     <div className="p-4 text-center text-sm text-muted-foreground">
-                      {availableMembers.length === assignedMemberIds.size
-                        ? 'All members are already assigned.'
-                        : 'No eligible members found.'}
+                      {searchTerm
+                        ? 'No members match this search.'
+                        : availableMembers.length > 0
+                          ? 'All members are already assigned.'
+                          : 'There are no members yet. Add them on the Users page.'}
                     </div>
                   ) : (
                     <div className="divide-y">

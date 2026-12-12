@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import {
   canArchive,
   canAssign,
@@ -11,6 +11,8 @@ import {
   getPriorityLabel,
   getReviewStatusColor,
   getReviewStatusLabel,
+  isAssignmentOverdue,
+  toActivityRequest,
   validateActivityCreation,
 } from './activity-utils'
 import type { Activity, ActivityStatus } from '@/types/activity'
@@ -147,5 +149,54 @@ describe('review status helpers (Milestone 16)', () => {
   it('falls back for an unknown review status', () => {
     expect(getReviewStatusLabel('made_up')).toBe('Unknown')
     expect(getReviewStatusColor('made_up')).toBe('bg-gray-100 text-gray-800')
+  })
+})
+
+describe('activity dates', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('is not overdue until the due day is over', () => {
+    const due = { status: 'IN_PROGRESS' as const, due_time: '2026-12-18' }
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2026, 11, 18, 17, 0))
+    expect(isAssignmentOverdue(due)).toBe(false)
+    vi.setSystemTime(new Date(2026, 11, 19, 0, 1))
+    expect(isAssignmentOverdue(due)).toBe(true)
+  })
+
+  it('rejects a due date before the start date', () => {
+    const { errors } = validateActivityCreation({
+      title: 'T',
+      description: 'D',
+      category: 'other',
+      priority: 'LOW',
+      start_date: '2026-12-18',
+      due_date: '2026-12-14',
+    })
+    expect(errors).toEqual(['Due date cannot be before the start date'])
+  })
+
+  it('sends blank optional boxes as null so they can be cleared', () => {
+    expect(
+      toActivityRequest({
+        title: ' Desk ',
+        description: 'Set up',
+        category: 'other',
+        priority: 'LOW',
+        start_date: '',
+        due_date: '2026-12-18',
+        estimated_hours: NaN,
+        instructions: ' ',
+      }),
+    ).toEqual({
+      title: 'Desk',
+      description: 'Set up',
+      category: 'other',
+      priority: 'LOW',
+      start_date: null,
+      due_date: '2026-12-18',
+      estimated_hours: null,
+      instructions: null,
+    })
   })
 })

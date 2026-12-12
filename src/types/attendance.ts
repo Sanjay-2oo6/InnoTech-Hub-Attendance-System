@@ -27,10 +27,22 @@ export type AttendanceRecord = CheckInResponse
 
 /** Single item in GET /attendance/history (contract shape). */
 export interface AttendanceHistoryItem {
+  /** Attendance record id — needed to check out or request emergency leave. */
+  id: string
   session_id: string
   session_title: string
   check_in_time: string
+  check_out_time: string | null
+  checked_out: boolean
   final_status: AttendanceStatus
+}
+
+/** POST /attendance/check-out — the updated record. */
+export interface CheckOutResponse {
+  id: string
+  check_in_time: string
+  check_out_time: string
+  attendance_duration_minutes: number | null
 }
 
 /** GET /attendance/history — a bare array. */

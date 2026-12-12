@@ -169,13 +169,27 @@ export function getReviewStatusColor(status: ReviewStatus | string): string {
 // FORMATTING HELPERS
 // ============================================================================
 
+/** "2026-12-18": a calendar day with no time, as activity dates are stored. */
+function isDateOnly(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value)
+}
+
+/**
+ * The moment something stops being on time. Work due on a day is due by the end
+ * of that day where the reader is; `new Date('2026-12-18')` would instead be
+ * midnight UTC, which makes it late first thing that morning in India.
+ */
+function dueMoment(value: string): Date {
+  return new Date(isDateOnly(value) ? `${value}T23:59:59` : value)
+}
+
 /**
  * Format date for display.
  */
 export function formatActivityDate(isoString: string): string {
   if (!isoString) return 'N/A'
   try {
-    const date = new Date(isoString)
+    const date = new Date(isDateOnly(isoString) ? `${isoString}T00:00:00` : isoString)
     return date.toLocaleDateString('en-US', {
       year: 'numeric',
       month: 'short',
@@ -319,6 +333,33 @@ export function canResubmitAssignment(assignment: {
 // ============================================================================
 
 /**
+ * Turn the activity form into a request. Blank optional boxes become null, so
+ * clearing one while editing clears it on the activity too.
+ */
+export function toActivityRequest(values: {
+  title: string
+  description: string
+  category: ActivityCategory
+  priority: ActivityPriority
+  start_date?: string | null
+  due_date?: string | null
+  estimated_hours?: number | null
+  instructions?: string | null
+}) {
+  return {
+    title: values.title.trim(),
+    description: values.description.trim(),
+    category: values.category,
+    priority: values.priority,
+    start_date: values.start_date || null,
+    due_date: values.due_date || null,
+    // An empty number box reads as NaN
+    estimated_hours: Number.isFinite(values.estimated_hours) ? values.estimated_hours : null,
+    instructions: values.instructions?.trim() || null,
+  }
+}
+
+/**
  * Validate activity creation data.
  */
 export function validateActivityCreation(data: {
@@ -326,6 +367,8 @@ export function validateActivityCreation(data: {
   description?: string
   category?: string
   priority?: string
+  start_date?: string | null
+  due_date?: string | null
 }): { valid: boolean; errors: string[] } {
   const errors: string[] = []
 
@@ -351,28 +394,13 @@ export function validateActivityCreation(data: {
     errors.push('Priority is required')
   }
 
+  if (data.start_date && data.due_date && data.due_date < data.start_date) {
+    errors.push('Due date cannot be before the start date')
+  }
+
   return {
     valid: errors.length === 0,
     errors,
-  }
-}
-
-/**
- * Get summary stats for an activity.
- */
-export function getActivityStats(activity: Activity): {
-  totalAssignments: number
-  completedAssignments: number
-  evidenceCount: number
-  reviewCount: number
-  approvedReviews: number
-} {
-  return {
-    totalAssignments: activity.assignments?.length || 0,
-    completedAssignments: activity.assignments?.filter((a) => a.status === 'VERIFIED').length || 0,
-    evidenceCount: activity.evidence?.length || 0,
-    reviewCount: activity.reviews?.length || 0,
-    approvedReviews: activity.reviews?.filter((r) => r.status === 'VERIFIED').length || 0,
   }
 }
 
@@ -409,7 +437,7 @@ export function isAssignmentOverdue(assignment: {
   if (!dueStr || assignment.status === 'VERIFIED') {
     return false
   }
-  return new Date(dueStr) < new Date()
+  return dueMoment(dueStr) < new Date()
 }
 
 /**
@@ -425,7 +453,7 @@ export function isAssignmentDueSoon(
   if (!dueStr || assignment.status === 'VERIFIED') {
     return false
   }
-  const dueDate = new Date(dueStr)
+  const dueDate = dueMoment(dueStr)
   const now = new Date()
   const diffTime = dueDate.getTime() - now.getTime()
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))

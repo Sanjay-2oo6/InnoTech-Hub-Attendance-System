@@ -33,7 +33,7 @@ describe('activityManagementService', () => {
           status: 'PUBLISHED',
           category: 'training',
           priority: 'medium',
-          assignments: [],
+          assignment_count: 3,
         },
       ]
 
@@ -58,7 +58,7 @@ describe('activityManagementService', () => {
             title: 'Activity 1',
             status: 'PUBLISHED',
             category: 'training',
-            assignment_count: 0,
+            assignment_count: 3,
           }),
         ],
         total: 1,
@@ -187,28 +187,6 @@ describe('activityManagementService', () => {
       await activityManagementService.publishActivity('act1', publishRequest)
 
       expect(api.post).toHaveBeenCalledWith('/activities/act1/publish', publishRequest)
-    })
-  })
-
-  describe('assignVolunteer', () => {
-    it('should assign members to an activity with memberIds array', async () => {
-      const mockResponse = {
-        activityId: 'act1',
-        assignedCount: 2,
-        message: 'Members assigned successfully.',
-      }
-
-      vi.mocked(api.post).mockResolvedValue({ data: mockResponse })
-
-      const payload = {
-        memberIds: ['user1', 'user2'],
-        notes: 'Test assignment',
-      }
-
-      const result = await activityManagementService.assignVolunteer('act1', payload)
-
-      expect(api.post).toHaveBeenCalledWith('/activities/act1/assignments', payload)
-      expect(result).toEqual(mockResponse)
     })
   })
 

@@ -7,8 +7,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { FullPageSpinner } from '@/components/common/FullPageSpinner'
 import { PageHeader } from '@/pages/PageHeader'
-import { canEdit, getActivityStatusLabel } from '@/lib/activity-utils'
-import type { UpdateActivityRequest } from '@/types/activity'
+import { canEdit, getActivityStatusLabel, toActivityRequest } from '@/lib/activity-utils'
 
 /**
  * Edit an existing activity.
@@ -105,21 +104,8 @@ export function AdminActivityEditPage() {
   }
 
   async function handleSubmit(values: ActivityFormValues) {
-    const payload: UpdateActivityRequest = {
-      title: values.title,
-      description: values.description,
-      category: values.category,
-      priority: values.priority,
-      start_date: values.start_date || undefined,
-      due_date: values.due_date || undefined,
-      estimated_hours: Number.isFinite(values.estimated_hours)
-        ? values.estimated_hours
-        : undefined,
-      instructions: values.instructions || undefined,
-    }
-
     try {
-      await updateMutation.mutateAsync(payload)
+      await updateMutation.mutateAsync(toActivityRequest(values))
       backToDetail()
     } catch {
       // Surfaced inline by ActivityForm via the `error` prop.

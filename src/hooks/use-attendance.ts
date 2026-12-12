@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { attendanceService } from '@/services/attendance-service'
-import type { AttendanceHistoryResponse } from '@/types/attendance'
+import type { AttendanceHistoryResponse, CheckOutResponse } from '@/types/attendance'
 
 /**
  * Get member's attendance history.
@@ -13,6 +13,22 @@ export function useAttendanceHistory() {
   })
 }
 
+/** End the member's attendance, then refresh everything that shows it. */
+export function useCheckOut() {
+  const queryClient = useQueryClient()
+  return useMutation<
+    CheckOutResponse,
+    Error,
+    { attendanceId: string; latitude: number; longitude: number; accuracy: number }
+  >({
+    mutationFn: ({ attendanceId, ...position }) =>
+      attendanceService.checkOut(attendanceId, position),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['attendanceHistory'] })
+      void queryClient.invalidateQueries({ queryKey: ['currentSession'] })
+    },
+  })
+}
 
 /**
  * Get the member's currently active session.

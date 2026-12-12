@@ -65,7 +65,7 @@ export {
   useCancelActivity,
   useArchiveActivity,
   useDuplicateActivity,
-  useAssignVolunteer,
+  useAssignMembers,
   useDeleteAssignment,
   useUpdateAssignment,
   useSubmitActivity,
@@ -74,7 +74,6 @@ export {
   useCreateActivityTemplate,
   useUpdateActivityTemplate,
   useDeleteActivityTemplate,
-  useAssignMultiple, // DEPRECATED: Not in API Contract - use useAssignVolunteer sequentially
   useActivityTemplatesWithFilters,
   useTemplateDetail,
   useCreateTemplate,

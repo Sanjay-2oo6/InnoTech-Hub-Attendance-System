@@ -1,6 +1,6 @@
 import { logger } from '@/lib/logger'
 /**
- * Member Activity Detail Page � Phase 3 Milestone 13 & 14
+ * Member Activity Detail Page — Phase 3 Milestone 13 & 14
  *
  * Displays full activity details with member's assignment status.
  * Supports:
@@ -88,7 +88,7 @@ export function MemberAssignmentDetailPage() {
   // Progress hooks
   const { data: progressTimeline, isLoading: progressLoading } = useAssignmentProgress(memberAssignment?.id || '')
 
-  // Evidence hooks � scoped to the member's assignment, not the activity
+  // Evidence hooks — scoped to the member's assignment, not the activity
   const { data: evidence, isLoading: evidenceLoading, error: evidenceError } =
     useEvidenceGalleryQuery(memberAssignment?.id)
 
@@ -364,7 +364,37 @@ export function MemberAssignmentDetailPage() {
               <Alert>
                 <CheckCircle className="h-4 w-4 text-green-600" />
                 <AlertDescription className="text-green-700">
-                  ? This assignment has been created. You can start working on it immediately.
+                  This assignment has been created. You can start working on it immediately.
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {/* What the reviewer said. IN_PROGRESS is included for work sent back
+                before that had a status of its own. */}
+            {memberAssignment.review_status === 'NEEDS_CHANGES' &&
+              (memberAssignment.status === 'NEEDS_CHANGES' ||
+                memberAssignment.status === 'IN_PROGRESS') && (
+                <Alert className="border-orange-200 bg-orange-50">
+                  <AlertTriangle className="h-4 w-4 text-orange-600" />
+                  <AlertDescription className="text-orange-900">
+                    <p className="font-semibold">Changes requested</p>
+                    <p className="mt-1 whitespace-pre-wrap">{memberAssignment.admin_remarks}</p>
+                    <p className="mt-2 text-xs">
+                      Add a progress update or new evidence, then resubmit for review.
+                    </p>
+                  </AlertDescription>
+                </Alert>
+              )}
+            {memberAssignment.status === 'VERIFIED' && (
+              <Alert className="border-green-200 bg-green-50">
+                <CheckCircle className="h-4 w-4 text-green-600" />
+                <AlertDescription className="text-green-800">
+                  <p className="font-semibold">
+                    Verified{memberAssignment.verified_by_name && ` by ${memberAssignment.verified_by_name}`}
+                  </p>
+                  {memberAssignment.admin_remarks && (
+                    <p className="mt-1 whitespace-pre-wrap">{memberAssignment.admin_remarks}</p>
+                  )}
                 </AlertDescription>
               </Alert>
             )}
@@ -374,12 +404,12 @@ export function MemberAssignmentDetailPage() {
               <Alert>
                 <CheckCircle className="h-4 w-4 text-blue-600" />
                 <AlertDescription className="text-blue-700">
-                  ? You are currently working on this activity. Add progress updates and evidence below.
+                  You are currently working on this activity. Add progress updates and evidence below.
                 </AlertDescription>
               </Alert>
             )}
 
-            {/* Start Activity Button � only ASSIGNED assignments show Start button */}
+            {/* Start Activity Button — only ASSIGNED assignments show Start button */}
             {/* IN_PROGRESS assignments are already started - show progress/evidence UI instead */}
             {/* ISSUE #2 FIX: Only show Start button when status is exactly ASSIGNED, not IN_PROGRESS */}
             {memberAssignment.status === 'ASSIGNED' && (
@@ -424,8 +454,9 @@ export function MemberAssignmentDetailPage() {
               </div>
             )}
 
-            {/* Add Progress Update Button � only IN_PROGRESS assignments may receive updates per contract */}
-            {memberAssignment.status === 'IN_PROGRESS' && (
+            {/* Add Progress Update Button — only work that is under way can receive updates */}
+            {(memberAssignment.status === 'IN_PROGRESS' ||
+              memberAssignment.status === 'NEEDS_CHANGES') && (
               <div className="flex gap-3 pt-4 border-t">
                 {showProgressForm ? (
                   <div className="w-full space-y-3">
@@ -480,7 +511,7 @@ export function MemberAssignmentDetailPage() {
             {/* Due date warnings */}
             {memberAssignment.status !== 'VERIFIED' && (
                 <>
-                  {isAssignmentOverdue(memberAssignment) && (
+                  {isAssignmentOverdue({ ...memberAssignment, due_date: activity.due_date }) && (
                     <Alert variant="destructive">
                       <AlertTriangle className="h-4 w-4" />
                       <AlertDescription>
@@ -489,7 +520,7 @@ export function MemberAssignmentDetailPage() {
                       </AlertDescription>
                     </Alert>
                   )}
-                  {isAssignmentDueSoon(memberAssignment) && (
+                  {isAssignmentDueSoon({ ...memberAssignment, due_date: activity.due_date }) && (
                     <Alert>
                       <AlertTriangle className="h-4 w-4" />
                       <AlertDescription>
@@ -515,7 +546,7 @@ export function MemberAssignmentDetailPage() {
       {/* Evidence Section */}
       {memberAssignment && (
         <>
-          {/* Progress Timeline � reusable, read-only chronological view */}
+          {/* Progress Timeline — reusable, read-only chronological view */}
           {memberAssignment.status !== 'ASSIGNED' && (
             <div className="mt-6">
               <ActivityProgressTimeline

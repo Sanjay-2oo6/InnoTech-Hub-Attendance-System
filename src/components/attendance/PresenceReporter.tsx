@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { usePresenceHeartbeat } from '@/hooks/use-presence-heartbeat'
+import { formatReportingInterval } from '@/lib/attendance-utils'
 
 export interface PresenceReporterProps {
   /** Attendance record returned by check-in. */
@@ -57,8 +58,8 @@ export function PresenceReporter({
       <CardContent className="space-y-3 text-sm">
         <p className="text-muted-foreground">
           While this session is running, your device sends its location
-          {intervalSeconds ? ` about every ${Math.round(intervalSeconds / 60) || 1} min` : ''} so the
-          organiser can see you are on site. Close this page to stop reporting.
+          {intervalSeconds ? ` about every ${formatReportingInterval(intervalSeconds)}` : ''} so the
+          organiser can see you are on site. Close this page or check out to stop reporting.
         </p>
 
         <dl className="grid grid-cols-2 gap-3">

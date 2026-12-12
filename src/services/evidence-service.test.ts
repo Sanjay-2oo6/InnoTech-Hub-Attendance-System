@@ -80,6 +80,22 @@ describe('evidenceService', () => {
   })
 
   describe('getEvidence', () => {
+    it('keeps the access token in the link but out of the file name', async () => {
+      vi.mocked(api.get).mockResolvedValue({
+        data: {
+          data: {
+            photos: [{ id: 'p1', url: 'assign1/desk.jpg?token=a.b.c', file_size_bytes: 1, mime_type: 'image/jpeg', captured_at: '2026-08-01T10:00:00Z' }],
+            videos: [],
+          },
+        },
+      })
+
+      const [photo] = await evidenceService.getEvidence('assign1')
+
+      expect(photo.url).toMatch(/\/storage\/evidence\/assign1\/desk\.jpg\?token=a\.b\.c$/)
+      expect(photo.file_name).toBe('desk.jpg')
+    })
+
     it('fetches from /assignments/{assignmentId}/evidence and flattens photos+videos', async () => {
       vi.mocked(api.get).mockResolvedValue({
         data: {

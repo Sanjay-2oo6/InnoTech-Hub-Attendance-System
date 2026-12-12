@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { PageHeader } from '@/pages/PageHeader'
-import type { CreateActivityRequest } from '@/types/activity'
+import { toActivityRequest } from '@/lib/activity-utils'
 
 export function AdminActivityCreatePage() {
   const navigate = useNavigate()
@@ -48,18 +48,11 @@ export function AdminActivityCreatePage() {
   }
 
   async function handleSubmit(values: ActivityFormValues) {
-    const payload: CreateActivityRequest = {
-      title: values.title,
-      description: values.description,
-      category: values.category,
-      priority: values.priority,
-      session_id: values.session_id || undefined,
-      // Backend only accepts: session_id, title, description, category, priority
-      // Remove extra fields that cause 422 errors
-    }
-
     try {
-      const activity = await createMutation.mutateAsync(payload)
+      const activity = await createMutation.mutateAsync({
+        ...toActivityRequest(values),
+        session_id: values.session_id || undefined,
+      })
       navigate(`/admin/activities/${activity.id}`)
     } catch {
       // Surfaced inline by ActivityForm via the `error` prop.

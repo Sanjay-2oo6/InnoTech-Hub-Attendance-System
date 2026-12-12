@@ -30,6 +30,10 @@ describe('eventTime', () => {
     expect(eventTime(ev({ attendance_id: 'a', captured_at: 'X', timestamp: 'Y' }))).toBe('X')
   })
 
+  it('prefers server time, so a phone with the wrong clock cannot reorder events', () => {
+    expect(eventTime(ev({ attendance_id: 'a', recorded_at: 'S', captured_at: 'X' }))).toBe('S')
+  })
+
   it('falls back to timestamp', () => {
     const e = ev({ attendance_id: 'a', timestamp: 'Y' })
     delete e.captured_at
@@ -164,7 +168,7 @@ describe('toParticipantPresence', () => {
   it('falls back to a short id when no name is joined', () => {
     expect(
       toParticipantPresence(ev({ attendance_id: 'abcdef123456' }), { now: NOW }).user_name,
-    ).toBe('Participant Unknown')
+    ).toBe('Participant abcdef12')
   })
 })
 
@@ -332,5 +336,46 @@ describe('aggregateEventMonitoring', () => {
     const monitoring = aggregateEventMonitoring('sess-1', [], { now: NOW })
     expect(monitoring.total_participants).toBe(0)
     expect(monitoring.monitoring_alerts).toEqual([])
+  })
+})
+
+describe('events as GET /presence returns them', () => {
+  // One person who checked in, then checked out; check-in carries no device time.
+  const events: ContractPresenceEvent[] = [
+    {
+      attendance_id: 'p1',
+      user_name: 'Asha Rao',
+      event_type: 'CHECK_OUT',
+      status: 'COMPLETED',
+      recorded_at: '2026-08-02T11:30:00Z',
+      captured_at: null,
+    },
+    {
+      attendance_id: 'p1',
+      user_name: 'Asha Rao',
+      event_type: 'CHECK_IN',
+      status: 'ACTIVE',
+      recorded_at: '2026-08-02T10:00:00Z',
+      captured_at: null,
+    },
+  ]
+
+  it('counts somebody whose only event is their check-in', () => {
+    const summary = groupPresenceByStatus([events[1]], { now: NOW })
+    expect(summary.present.map((p) => p.user_name)).toEqual(['Asha Rao'])
+  })
+
+  it('reports check-in time and time on site, not the last update', () => {
+    const [person] = groupPresenceByStatus(events, { now: NOW }).completed
+    expect(person.check_in_time).toBe('2026-08-02T10:00:00Z')
+    expect(person.last_location_time).toBe('2026-08-02T11:30:00Z')
+    expect(person.duration_seconds).toBe(90 * 60)
+  })
+
+  it('names check-in and check-out in the timeline', () => {
+    expect(buildPresenceTimeline(events).map((e) => e.message)).toEqual([
+      'Checked out',
+      'Checked in',
+    ])
   })
 })

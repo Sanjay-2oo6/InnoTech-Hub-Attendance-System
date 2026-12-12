@@ -59,8 +59,9 @@ export function AdminActivityReviewPage() {
       enabled: !!assignment?.id,
     })
 
-  // Fetch review history
-  const { data: reviewHistory = [], isLoading: reviewsLoading } = useAssignmentReviews()
+  // Earlier reviews of this submission; the endpoint returns everybody's
+  const { data: allReviews = [], isLoading: reviewsLoading } = useAssignmentReviews()
+  const reviewHistory = allReviews.filter((review) => review.assignment_id === assignmentId)
 
   // Review mutations
   const reviewMutation = useReviewSubmission()

@@ -125,7 +125,7 @@ export function MemberActivitySubmitPage() {
 
       // Redirect after 2 seconds
       setTimeout(() => {
-        navigate(`/member/activities/${assignmentId}`)
+        navigate(`/member/assignments/${assignmentId}`)
       }, 2000)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to submit activity'
@@ -135,7 +135,7 @@ export function MemberActivitySubmitPage() {
   }
 
   const handleCancel = () => {
-    navigate(`/member/activities/${assignmentId}`)
+    navigate(`/member/assignments/${assignmentId}`)
   }
 
   return (
@@ -157,7 +157,7 @@ export function MemberActivitySubmitPage() {
           error={submissionError}
           onDismiss={
             submissionStatus === 'success'
-              ? () => navigate(`/member/activities/${assignment.activity_id}`)
+              ? () => navigate(`/member/assignments/${assignmentId}`)
               : undefined
           }
         />

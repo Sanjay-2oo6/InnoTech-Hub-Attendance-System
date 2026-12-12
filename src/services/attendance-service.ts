@@ -4,7 +4,11 @@ import {
   attendanceHistorySchema,
   checkInResponseSchema,
 } from '@/lib/api-validation/schemas/domain'
-import type { AttendanceHistoryResponse, CheckInResponse } from '@/types/attendance'
+import type {
+  AttendanceHistoryResponse,
+  CheckInResponse,
+  CheckOutResponse,
+} from '@/types/attendance'
 import { logger } from '@/lib/logger'
 
 /**
@@ -20,6 +24,7 @@ interface AttendancePhotoUploadResponse {
  * Attendance API — per API_contract.md → Attendance / Check-in.
  * - POST /attendance/check-in: multipart (session_id, latitude, longitude, gps_accuracy_meters, photo file)
  * - POST /attendance/photos: upload photo for offline check-in reference (device_id, photo file)
+ * - POST /attendance/check-out: attendance_id, latitude, longitude, accuracy
  * - GET  /attendance/history: bare array of history items
  *
  * Emergency leave is handled by the Emergency Tickets module (ticket-service.ts),
@@ -84,6 +89,18 @@ export const attendanceService = {
       logger.error('Failed to upload attendance photo:', err)
       throw err
     }
+  },
+
+  /** POST /attendance/check-out — end the member's own attendance. */
+  async checkOut(
+    attendanceId: string,
+    position: { latitude: number; longitude: number; accuracy: number },
+  ): Promise<CheckOutResponse> {
+    const { data } = await api.post<CheckOutResponse>('/attendance/check-out', {
+      attendance_id: attendanceId,
+      ...position,
+    })
+    return data
   },
 
   /** GET /attendance/history — the authenticated member's check-ins (bare array). */

@@ -7,8 +7,8 @@
  */
 
 import { useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { AlertCircle, Edit2, Archive, XCircle, Loader2, Copy } from 'lucide-react'
+import { Link, useParams, useNavigate } from 'react-router-dom'
+import { AlertCircle, Edit2, Archive, XCircle, Loader2, Copy, UserPlus } from 'lucide-react'
 import {
   useActivity,
   // useDeleteActivity, // REMOVED: Not in API Contract - use useArchiveActivity or useCancelActivity
@@ -16,7 +16,8 @@ import {
   useCancelActivity,
   useArchiveActivity,
   useDuplicateActivity,
-  // useEligibleVolunteers, // DEPRECATED: Not in API Contract
+  useActivityAssignments,
+  useDeleteAssignment,
 } from '@/hooks/use-activity-management'
 import {
   getActivityStatusLabel,
@@ -24,25 +25,30 @@ import {
   getPriorityLabel,
   getPriorityColor,
   getCategoryLabel,
-  getActivityStats,
+  getAssignmentStatusColor,
+  getAssignmentStatusLabel,
+  formatActivityDate,
+  canAssign,
   canEdit,
   canPublish,
   canCancel,
   canArchive,
 } from '@/lib/activity-utils'
+import { useUsers } from '@/hooks/use-users'
 import { isApiError } from '@/lib/api'
-// import { BulkAssignmentDialog } from '@/components/BulkAssignmentDialog' // DEPRECATED: Not in API Contract
+import { BulkAssignmentDialog } from '@/components/BulkAssignmentDialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
+import type { AssignmentStatus } from '@/types/activity'
 
 export function AdminActivityDetailPage() {
   const { id: activityId } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const [showConfirmDialog, setShowConfirmDialog] = useState(false)
   const [confirmAction, setConfirmAction] = useState<'cancel' | 'archive' | null>(null)
-  // const [showBulkAssignment, setShowBulkAssignment] = useState(false) // DEPRECATED: Bulk assignment not in API Contract
+  const [showAssign, setShowAssign] = useState(false)
 
   // Fetch activity details
   const { data: activity, isLoading, error } = useActivity(activityId, {
@@ -53,8 +59,12 @@ export function AdminActivityDetailPage() {
   const cancelMutation = useCancelActivity(activityId || '')
   const archiveMutation = useArchiveActivity(activityId || '')
   const duplicateMutation = useDuplicateActivity()
-  // Eligible volunteers and bulk assignment DEPRECATED: Not in API Contract
-  // const eligibleVolunteersQuery = useEligibleVolunteers(activityId, showBulkAssignment)
+  const assignmentsQuery = useActivityAssignments(activityId)
+  const removeMutation = useDeleteAssignment()
+  const usersQuery = useUsers()
+  const members = (usersQuery.data ?? [])
+    .filter((user) => user.role === 'member')
+    .map((user) => ({ id: user.id, name: user.full_name, email: user.email }))
 
   if (!activityId) {
     return (
@@ -87,7 +97,9 @@ export function AdminActivityDetailPage() {
     )
   }
 
-  const stats = getActivityStats(activity)
+  const assignments = assignmentsQuery.data ?? []
+  const countByStatus = (status: AssignmentStatus) =>
+    assignments.filter((assignment) => assignment.status === status).length
   const isEditable = canEdit(activity)
 
   const handleEdit = () => {
@@ -148,6 +160,7 @@ export function AdminActivityDetailPage() {
     (cancelMutation.isError && cancelMutation.error) ||
     (archiveMutation.isError && archiveMutation.error) ||
     (duplicateMutation.isError && duplicateMutation.error) ||
+    (removeMutation.isError && removeMutation.error) ||
     null
 
   return (
@@ -240,11 +253,17 @@ export function AdminActivityDetailPage() {
                 <p className="mt-1 text-gray-900">{activity.estimated_hours}</p>
               </div>
             )}
+            {activity.start_date && (
+              <div>
+                <p className="text-sm font-medium text-gray-700">Start Date</p>
+                <p className="mt-1 text-gray-900">{formatActivityDate(activity.start_date)}</p>
+              </div>
+            )}
             {activity.due_date && (
               <div>
                 <p className="text-sm font-medium text-gray-700">Due Date</p>
                 <p className="mt-1 text-gray-900">
-                  {new Date(activity.due_date).toLocaleDateString()}
+                  {formatActivityDate(activity.due_date)}
                 </p>
               </div>
             )}
@@ -273,74 +292,69 @@ export function AdminActivityDetailPage() {
       </Card>
 
       {/* Statistics */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card>
-          <CardContent className="pt-6">
-            <div className="text-center">
-              <div className="text-2xl font-bold text-gray-900">{stats.totalAssignments}</div>
-              <p className="text-sm text-gray-600 mt-1">
-                {stats.totalAssignments === 1 ? 'Assignment' : 'Assignments'}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <div className="text-center">
-              <div className="text-2xl font-bold text-green-600">
-                {stats.completedAssignments}
-              </div>
-              <p className="text-sm text-gray-600 mt-1">Completed</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <div className="text-center">
-              <div className="text-2xl font-bold text-blue-600">{stats.evidenceCount}</div>
-              <p className="text-sm text-gray-600 mt-1">
-                {stats.evidenceCount === 1 ? 'Evidence' : 'Evidences'}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6">
-            <div className="text-center">
-              <div className="text-2xl font-bold text-purple-600">
-                {stats.approvedReviews}
-              </div>
-              <p className="text-sm text-gray-600 mt-1">Approved</p>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <StatTile label="Assigned" value={assignments.length} />
+        <StatTile label="In progress" value={countByStatus('IN_PROGRESS')} tone="text-blue-600" />
+        <StatTile label="Awaiting review" value={countByStatus('UNDER_REVIEW')} tone="text-orange-600" />
+        <StatTile label="Verified" value={countByStatus('VERIFIED')} tone="text-green-600" />
       </div>
 
-      {/* Assignments Section */}
-      {activity.assignments && activity.assignments.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Assignments ({activity.assignments.length})</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              {activity.assignments.map((assignment) => (
-                <div key={assignment.id} className="border-t pt-4 first:border-t-0 first:pt-0">
-                  <p className="font-medium">{assignment.assigned_to_name}</p>
-                  <p className="text-sm text-gray-600">
-                    Status: <Badge variant="outline">{assignment.status}</Badge>
-                  </p>
-                  {assignment.hours_completed && (
-                    <p className="text-sm text-gray-600">
-                      Hours: {assignment.hours_completed} / {assignment.hours_estimated || 'N/A'}
+      {/* Assignments */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-4 space-y-0">
+          <CardTitle>Assigned members</CardTitle>
+          {canAssign(activity) && (
+            <Button size="sm" className="gap-2" onClick={() => setShowAssign(true)}>
+              <UserPlus className="h-4 w-4" aria-hidden="true" />
+              Assign members
+            </Button>
+          )}
+        </CardHeader>
+        <CardContent>
+          {assignmentsQuery.isError ? (
+            <p className="text-sm text-destructive">Could not load the assigned members.</p>
+          ) : assignments.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {activity.status === 'DRAFT'
+                ? 'Publish this activity to assign members to it.'
+                : 'Nobody is assigned to this activity.'}
+            </p>
+          ) : (
+            <ul className="divide-y">
+              {assignments.map((assignment) => (
+                <li key={assignment.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-medium">{assignment.assigned_to_name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      Assigned {formatActivityDate(assignment.assigned_date)}
                     </p>
+                  </div>
+                  <Badge className={getAssignmentStatusColor(assignment.status)}>
+                    {getAssignmentStatusLabel(assignment.status)}
+                  </Badge>
+                  {assignment.status === 'UNDER_REVIEW' && (
+                    <Button asChild size="sm" variant="outline">
+                      <Link to={`/admin/submissions/${assignment.id}/review`}>Review</Link>
+                    </Button>
                   )}
-                </div>
+                  {/* The backend keeps an assignment once work on it has begun */}
+                  {assignment.status === 'ASSIGNED' && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={removeMutation.isPending}
+                      onClick={() => removeMutation.mutate(assignment.id)}
+                      aria-label={`Remove ${assignment.assigned_to_name}`}
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </li>
               ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
 
       {/* TODO: Admin progress view - Redesign in future module
           API Contract Progress is now per-assignment updates, not aggregate.
@@ -416,7 +430,27 @@ export function AdminActivityDetailPage() {
         </div>
       )}
 
-      {/* Bulk Assignment Dialog REMOVED: Not in API Contract - use individual assignment instead */}
+      {showAssign && (
+        <BulkAssignmentDialog
+          activityId={activityId}
+          activityTitle={activity.title}
+          existingAssignments={assignments}
+          availableMembers={members}
+          onClose={() => setShowAssign(false)}
+          onSuccess={() => setShowAssign(false)}
+        />
+      )}
     </div>
+  )
+}
+
+function StatTile({ label, value, tone = 'text-gray-900' }: { label: string; value: number; tone?: string }) {
+  return (
+    <Card>
+      <CardContent className="pt-6 text-center">
+        <div className={`text-2xl font-bold ${tone}`}>{value}</div>
+        <p className="mt-1 text-sm text-gray-600">{label}</p>
+      </CardContent>
+    </Card>
   )
 }

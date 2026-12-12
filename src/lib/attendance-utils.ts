@@ -57,6 +57,22 @@ export function formatAttendanceTime(isoTime: string): string {
   }
 }
 
+/** Emergency leave form for one attendance record. */
+export function emergencyRequestPath(record: { id: string; session_title: string }): string {
+  const params = new URLSearchParams({
+    attendance_id: record.id,
+    session_title: record.session_title,
+  })
+  return `/member/emergency-request?${params}`
+}
+
+/** "15 seconds", "2 minutes" — how often a checked-in device reports its location. */
+export function formatReportingInterval(seconds: number): string {
+  if (seconds < 60) return `${seconds} seconds`
+  const minutes = Math.round(seconds / 60)
+  return minutes === 1 ? 'minute' : `${minutes} minutes`
+}
+
 export function isCheckInAllowed(
   sessionStartTime: string,
   sessionEndTime: string,

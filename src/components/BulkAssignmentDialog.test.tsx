@@ -1,14 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BulkAssignmentDialog } from './BulkAssignmentDialog'
 
-const mutateAsync = vi.fn()
+const mutate = vi.fn()
 const mutationState = { isPending: false, isError: false, error: null as unknown }
 
 vi.mock('@/hooks/use-activity-management', () => ({
-  useAssignMultiple: () => ({
-    mutateAsync,
+  useAssignMembers: () => ({
+    mutate,
     get isPending() {
       return mutationState.isPending
     },
@@ -70,42 +70,18 @@ describe('BulkAssignmentDialog', () => {
   it('assigns a single selected member and reports success', async () => {
     // Individual assignment = a one-member bulk selection.
     const user = userEvent.setup()
-    mutateAsync.mockResolvedValue({ created: [{ id: 'as1' }], failed: [], errors: [] })
+    mutate.mockImplementation((_ids, options) => options.onSuccess())
     const { onSuccess } = setup()
 
     await user.click(screen.getByLabelText(/Bob Jones/i))
     await user.click(screen.getByRole('button', { name: /next/i }))
     await user.click(screen.getByRole('button', { name: /confirm assignment/i }))
 
-    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ user_ids: ['u2'] }))
-    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1))
+    expect(mutate).toHaveBeenCalledWith(['u2'], expect.anything())
+    expect(onSuccess).toHaveBeenCalledTimes(1)
   })
 
-  it('surfaces a per-member conflict reason and keeps the failed member selected for retry', async () => {
-    const user = userEvent.setup()
-    // Alice assigned; Bob rejected with a backend conflict reason.
-    mutateAsync.mockResolvedValue({
-      created: [{ id: 'as1' }],
-      failed: ['u2'],
-      errors: [{ user_id: 'u2', reason: 'Member is already assigned to this activity.' }],
-    })
-    const { onSuccess } = setup()
-
-    await user.click(screen.getByLabelText(/Alice Smith/i))
-    await user.click(screen.getByLabelText(/Bob Jones/i))
-    await user.click(screen.getByRole('button', { name: /next/i }))
-    await user.click(screen.getByRole('button', { name: /confirm assignment/i }))
-
-    // The backend-provided reason is shown, and a total success is NOT reported.
-    expect(await screen.findByText(/already assigned to this activity/i)).toBeInTheDocument()
-    expect(screen.getByText(/1 assigned\. 1 could not be assigned/i)).toBeInTheDocument()
-    expect(onSuccess).not.toHaveBeenCalled()
-
-    // Only the failed member remains, offered for retry.
-    expect(screen.getByRole('button', { name: /retry 1/i })).toBeInTheDocument()
-  })
-
-  it('shows a total-failure banner when the request itself errors', () => {
+  it('shows why the backend refused the assignment', () => {
     mutationState.isError = true
     mutationState.error = { code: 'HTTP_ERROR', message: 'Server unavailable', status: 500 }
     setup()

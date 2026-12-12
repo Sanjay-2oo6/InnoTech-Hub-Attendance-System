@@ -28,6 +28,7 @@ import type {
   AssignmentStatus,
   Progress,
   Review,
+  ReviewStatus,
   ActivityTemplate,
   ActivityTemplateListItem,
   ActivityListResponse,
@@ -51,14 +52,13 @@ export const activityManagementService = {
    * Frontend expects pagination envelope: { items: [...], total, skip, limit }
    * This wrapper transforms the bare array into the expected shape.
    *
-   * Note: Backend Activity records include all fields but assignment_count
-   * must be derived or defaulted.
-   *
    * @param filters - Query filters and pagination
    * @returns Paginated list of activities
    */
   async listActivities(filters?: ActivityFilters): Promise<ActivityListResponse> {
-    const { data } = await api.get<Activity[]>('/activities', { params: filters })
+    const { data } = await api.get<
+      Array<Activity & { created_at: string; assignment_count?: number }>
+    >('/activities', { params: filters })
     
     // Backend returns bare array - wrap it in pagination envelope
     // Transform Activity[] to ActivityListItem[] by extracting list fields
@@ -73,9 +73,9 @@ export const activityManagementService = {
       event_id: activity.event_id,
       event_title: activity.event_title,
       created_by_name: activity.created_by_name,
-      created_date: activity.created_date,
+      created_date: activity.created_date ?? activity.created_at,
       due_date: activity.due_date,
-      assignment_count: activity.assignments?.length ?? 0, // Count assignments or default to 0
+      assignment_count: activity.assignment_count ?? 0,
       progress: 0, // Simplified - backend may provide actual progress
     }))
 
@@ -95,8 +95,8 @@ export const activityManagementService = {
    * @returns Full activity record
    */
   async getActivity(activityId: string): Promise<Activity> {
-    const { data } = await api.get<Activity>(`/activities/${activityId}`)
-    return data
+    const { data } = await api.get<Activity & { created_at: string }>(`/activities/${activityId}`)
+    return { ...data, created_date: data.created_date ?? data.created_at }
   },
 
   /**
@@ -209,53 +209,41 @@ export const activityManagementService = {
    * @returns Array of assignments
    */
   async getActivityAssignments(activityId: string): Promise<Assignment[]> {
-    const { data } = await api.get<Assignment[]>(`/activities/${activityId}/assignments`)
-    return data
+    const { data } = await api.get<{
+      data: Array<{
+        assignment_id: string
+        member_id: string
+        member_name: string
+        status: string
+        assigned_at: string
+      }>
+    }>(`/activities/${activityId}/assignments`)
+
+    return data.data.map((item) => ({
+      id: item.assignment_id,
+      activity_id: activityId,
+      assigned_to_user_id: item.member_id,
+      assigned_to_name: item.member_name,
+      assigned_by_user_id: '', // Not provided by this endpoint
+      assigned_by_name: '', // Not provided by this endpoint
+      status: item.status as AssignmentStatus,
+      assigned_date: item.assigned_at,
+    }))
   },
 
   /**
-   * GET /activities/{id}/eligible-volunteers
-   * Members the backend considers assignable to this activity. The backend
-   * decides eligibility (role, availability, block status) — the client only
-   * displays the list and never invents members. Tolerates either a bare array
-   * or a { data } envelope.
-   * 
-   * @deprecated This endpoint is NOT in the API Contract and will be removed.
-   * The API Contract does not support GET /activities/{id}/eligible-volunteers.
-   */
-  async getEligibleVolunteers(
-    activityId: string,
-  ): Promise<Array<{ id: string; name: string; email: string }>> {
-    logger.warn('getEligibleVolunteers is deprecated - not in API Contract')
-    const { data } = await api.get<unknown>(`/activities/${activityId}/eligible-volunteers`)
-    const list = Array.isArray(data)
-      ? data
-      : ((data as { data?: unknown })?.data ?? [])
-    return (Array.isArray(list) ? list : []) as Array<{ id: string; name: string; email: string }>
-  },
-
-  /**
-   * POST /activities/{activityId}/assignments
-   * Assign one or more members to an activity (admin only).
-   * Per API Contract: payload uses camelCase memberIds array.
+   * POST /activities/{activityId}/assign
+   * Assign members to a published activity (admin only). Members who already
+   * have the activity are skipped.
    *
-   * @param activityId - Activity ID
-   * @param payload - memberIds array plus optional dueDate and notes
-   * @returns { activityId, assignedCount, message } (HTTP 201)
+   * @returns How many members were newly assigned
    */
-  async assignVolunteer(
-    activityId: string,
-    payload: {
-      memberIds: string[]
-      dueDate?: string
-      notes?: string
-    },
-  ): Promise<{ activityId: string; assignedCount: number; message: string }> {
-    const { data } = await api.post<{ activityId: string; assignedCount: number; message: string }>(
-      `/activities/${activityId}/assignments`,
-      payload,
+  async assignMembers(activityId: string, memberIds: string[]): Promise<number> {
+    const { data } = await api.post<{ data: { assigned_members: number } }>(
+      `/activities/${activityId}/assign`,
+      { member_ids: memberIds },
     )
-    return data
+    return data.data.assigned_members
   },
 
   /**
@@ -536,44 +524,6 @@ export const activityManagementService = {
   // ========================================================================
 
   /**
-   * POST /activities/{id}/assignments/bulk
-   * Assign multiple volunteers to an activity in bulk (admin only).
-   * Each member gets an individual assignment record.
-   * 
-   * @deprecated This endpoint is NOT in the API Contract and will be removed.
-   * The API Contract does not support POST /activities/{id}/assignments/bulk.
-   * Assign members one at a time using POST /activities/{activityId}/assignments.
-   *
-   * @param activityId - Activity ID
-   * @param userIds - Array of user IDs to assign
-   * @param options - Optional assignment options
-   * @returns Result with created, failed, and errors
-   */
-  async assignMultipleVolunteers(
-    activityId: string,
-    userIds: string[],
-    options?: {
-      start_date?: string
-      notes?: string
-      hours_estimated?: number
-    },
-  ): Promise<{
-    created: Assignment[]
-    failed: string[]
-    errors: Array<{ user_id: string; reason: string }>
-  }> {
-    logger.warn('assignMultipleVolunteers is deprecated - not in API Contract. Assign individually.')
-    const { data } = await api.post(
-      `/activities/${activityId}/assignments/bulk`,
-      {
-        user_ids: userIds,
-        ...options,
-      },
-    )
-    return data
-  },
-
-  /**
    * POST /assignments/{id}/accept
    * Member accepts an assignment (member only).
    * Status transitions from 'pending' to 'accepted'.
@@ -674,21 +624,29 @@ export const activityManagementService = {
         assignment_id: string
         activity_id: string
         member_id: string
+        member_name: string
         status: string
         started_at: string | null
         submitted_at: string | null
         verified_at: string | null
         assigned_at: string
+        latest_review: {
+          decision: ReviewStatus
+          remarks: string | null
+          reviewed_at: string
+          reviewer_name: string
+        } | null
       }
     }>(`/assignments/${assignmentId}`)
 
     // Map backend response to frontend Assignment interface
     const backendAssignment = data.data
+    const review = backendAssignment.latest_review
     return {
       id: backendAssignment.assignment_id,
       activity_id: backendAssignment.activity_id,
       assigned_to_user_id: backendAssignment.member_id,
-      assigned_to_name: '', // Not provided by this endpoint
+      assigned_to_name: backendAssignment.member_name,
       assigned_by_user_id: '', // Not provided by this endpoint
       assigned_by_name: '', // Not provided by this endpoint
       status: backendAssignment.status as AssignmentStatus,
@@ -701,12 +659,12 @@ export const activityManagementService = {
       hours_estimated: undefined,
       hours_completed: undefined,
       submission_date: backendAssignment.submitted_at || undefined,
-      review_status: undefined,
-      admin_remarks: undefined,
+      review_status: review?.decision,
+      admin_remarks: review?.remarks || undefined,
       revision_required_by: undefined,
       verified_date: backendAssignment.verified_at || undefined,
       verified_by_user_id: undefined,
-      verified_by_name: undefined,
+      verified_by_name: review?.decision === 'VERIFIED' ? review.reviewer_name : undefined,
     }
   },
 

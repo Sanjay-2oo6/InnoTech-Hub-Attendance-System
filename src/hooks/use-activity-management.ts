@@ -209,24 +209,6 @@ export function useActivityAssignments(activityId: string | undefined) {
 }
 
 /**
- * Members the backend deems eligible to assign to an activity.
- * Fetched on demand (e.g. only when the assignment dialog opens).
- * 
- * @deprecated This hook uses an endpoint NOT in the API Contract and will be removed.
- * The API Contract does not support GET /activities/{activityId}/eligible-volunteers.
- * Use member list queries with frontend filtering for assignment candidate selection.
- */
-export function useEligibleVolunteers(activityId: string | undefined, enabled = true) {
-  logger.warn('useEligibleVolunteers is deprecated - not in API Contract. Use member list queries instead.')
-  return useQuery({
-    queryKey: ['activities', 'eligible-volunteers', activityId],
-    queryFn: () => activityManagementService.getEligibleVolunteers(activityId!),
-    enabled: !!activityId && enabled,
-    staleTime: 30000,
-  })
-}
-
-/**
  * Fetch all pending submissions for admin review.
  * GET /reviews/pending
  */
@@ -453,26 +435,21 @@ export function useDuplicateActivity() {
 }
 
 /**
- * Assign a volunteer to an activity.
+ * Assign members to an activity.
+ * POST /activities/{activityId}/assign
  */
-export function useAssignVolunteer(activityId: string) {
+export function useAssignMembers(activityId: string) {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (payload: {
-      memberIds: string[]
-      dueDate?: string
-      notes?: string
-    }) => activityManagementService.assignVolunteer(activityId, payload),
+    mutationFn: (memberIds: string[]) =>
+      activityManagementService.assignMembers(activityId, memberIds),
     onSuccess: () => {
-      // Refetch assignments and activity detail
-      queryClient.invalidateQueries({ queryKey: activityKeys.assignment(activityId) })
-      queryClient.invalidateQueries({ queryKey: activityKeys.detail(activityId) })
-      // Invalidate activities list to update assignment counts
-      queryClient.invalidateQueries({ queryKey: activityKeys.lists() })
+      // Covers the assignment list, the activity and every list's counts
+      queryClient.invalidateQueries({ queryKey: activityKeys.all })
     },
     onError: (error) => {
-      logger.error('Failed to assign volunteer:', normalizeApiError(error))
+      logger.error('Failed to assign members:', normalizeApiError(error))
     },
   })
 }
@@ -489,6 +466,7 @@ export function useDeleteAssignment() {
       activityManagementService.deleteAssignment(assignmentId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: memberKeys.all })
+      queryClient.invalidateQueries({ queryKey: activityKeys.all })
     },
     onError: (error) => {
       logger.error('Failed to delete assignment:', normalizeApiError(error))
@@ -707,36 +685,6 @@ export function useDeleteActivityTemplate() {
 // ============================================================================
 // MUTATION HOOKS (Member Assignment Operations — Milestone 13)
 // ============================================================================
-
-/**
- * Bulk assign multiple members to an activity.
- * 
- * @deprecated This hook uses an endpoint NOT in the API Contract and will be removed.
- * The API Contract does not support POST /activities/{activityId}/bulk-assign.
- * Use useAssignVolunteer() in a loop or sequence for multiple assignments.
- */
-export function useAssignMultiple(activityId: string) {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: (payload: {
-      user_ids: string[]
-      start_date?: string
-      notes?: string
-      hours_estimated?: number
-    }) => {
-      logger.warn('useAssignMultiple is deprecated - not in API Contract. Use useAssignVolunteer() sequentially instead.')
-      return activityManagementService.assignMultipleVolunteers(activityId, payload.user_ids, payload)
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: activityKeys.assignment(activityId) })
-      queryClient.invalidateQueries({ queryKey: activityKeys.detail(activityId) })
-    },
-    onError: (error) => {
-      logger.error('Failed to assign members:', normalizeApiError(error))
-    },
-  })
-}
 
 /**
  * Member accepts an assignment.

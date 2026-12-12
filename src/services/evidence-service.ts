@@ -110,11 +110,15 @@ export const evidenceService = {
       return filePath.replace(/\\/g, '/')
     }
 
+    // The url ends in "?token=…", which is what allows the file to be opened
+    const fileName = (url: string): string | undefined =>
+      url.split('?')[0].split(/[/\\]/).pop()
+
     const photos: Evidence[] = parsed.data.photos.map((p) => ({
       id: p.id,
       local_id: p.id,
       file_type: 'photo' as const,
-      file_name: p.url.split(/[/\\]/).pop() || p.id,
+      file_name: fileName(p.url) || p.id,
       file_size: p.file_size_bytes || 0,
       mime_type: p.mime_type || 'image/jpeg',
       url: `${env.apiBaseUrl}/storage/evidence/${normalizeUrl(p.url)}`,
@@ -127,7 +131,7 @@ export const evidenceService = {
       id: v.id,
       local_id: v.id,
       file_type: 'video' as const,
-      file_name: v.url.split(/[/\\]/).pop() || v.id,
+      file_name: fileName(v.url) || v.id,
       file_size: v.file_size_bytes || 0,
       mime_type: v.mime_type || 'video/mp4',
       url: `${env.apiBaseUrl}/storage/evidence/${normalizeUrl(v.url)}`,

@@ -126,9 +126,12 @@ export const checkInResponseSchema = z
 export const attendanceHistorySchema = z.array(
   z
     .object({
+      id: z.string(),
       session_id: z.string(),
       session_title: z.string(),
       check_in_time: z.string(),
+      check_out_time: z.string().nullable(),
+      checked_out: z.boolean(),
       final_status: attendanceStatusSchema,
     })
     .passthrough(),

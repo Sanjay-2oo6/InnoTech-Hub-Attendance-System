@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { AlertCircle, CheckCircle, XCircle, WifiOff } from 'lucide-react'
+import { useAttendanceHistory } from '@/hooks/use-attendance'
 import { useEvent } from '@/hooks/use-events'
 import { attendanceService } from '@/services/attendance-service'
 import { syncService } from '@/services/sync-service'
 import { LocationCapture } from '@/components/attendance/LocationCapture'
 import { CameraCapture } from '@/components/attendance/CameraCapture'
 import { CheckInPreparation } from '@/components/attendance/CheckInPreparation'
+import { CheckedInCard } from '@/components/attendance/CheckedInCard'
+import { CheckOutButton } from '@/components/attendance/CheckOutButton'
 import { PresenceReporter } from '@/components/attendance/PresenceReporter'
 import { EmergencyTicketForm } from '@/components/tickets/EmergencyTicketForm'
 import { Button } from '@/components/ui/button'
@@ -29,7 +32,7 @@ import { getCheckInErrorMessage } from '@/lib/error-messages'
 import { useOfflineState } from '@/lib/connectivity'
 import { queueOperation } from '@/lib/db/offline-db'
 import { generateUUID } from '@/lib/uuid-utils'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { logger } from '@/lib/logger'
 import type { ApiError } from '@/types/api'
 import type { AttendanceStatus, CheckInResponse, AttendanceRecord } from '@/types/attendance'
@@ -57,7 +60,9 @@ export function MemberCheckInPage() {
   const navigate = useNavigate()
   const isOffline = useOfflineState()
 
+  const queryClient = useQueryClient()
   const sessionQuery = useEvent(eventId ?? null)
+  const historyQuery = useAttendanceHistory()
 
   // Phase 4: Separate mutations for online check-in and offline operations
   const checkInMutation = useMutation<
@@ -156,14 +161,8 @@ export function MemberCheckInPage() {
         setAttendanceRecord(result)
         setStep('success')
 
-        // ISSUE #2 FIX: Store attendance_id in localStorage for emergency leave requests
-        try {
-          const attendanceMap = JSON.parse(localStorage.getItem('attendance_ids') || '{}')
-          attendanceMap[result.session_id] = result.id
-          localStorage.setItem('attendance_ids', JSON.stringify(attendanceMap))
-        } catch (error) {
-          void error
-        }
+        // The sessions list offers check-out and emergency leave from this record
+        void queryClient.invalidateQueries({ queryKey: ['attendanceHistory'] })
       }
     } catch (err) {
       const errorCode = (err as Error & { code?: string })?.code || 'UNKNOWN'
@@ -175,7 +174,10 @@ export function MemberCheckInPage() {
     }
   }
 
-  if (sessionQuery.isLoading) {
+  // Wait for the history too, so the capture flow does not flash up for a
+  // member who is already checked in. It is not required: if it cannot be
+  // loaded (offline, for instance), check-in carries on without it.
+  if (sessionQuery.isLoading || historyQuery.isLoading) {
     return <FullPageSpinner label="Loading session..." />
   }
 
@@ -194,6 +196,20 @@ export function MemberCheckInPage() {
 
   const session = sessionQuery.data
   const canCheckIn = isCheckInAllowed(session.start_time, session.end_time, session.grace_period_minutes)
+
+  const existingRecord = historyQuery.data?.find((record) => record.session_id === session.id)
+  if (step === 'prepare' && existingRecord) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title={session.title} description={formatEventDate(session.start_time)} />
+        <CheckedInCard
+          record={existingRecord}
+          isSessionRunning={canCheckIn}
+          intervalSeconds={session.gps_update_interval}
+        />
+      </div>
+    )
+  }
 
   // Phase 4: Pending offline sync state
   if (step === 'pending_sync' && checkInResult && offlineOperationId) {
@@ -325,6 +341,12 @@ export function MemberCheckInPage() {
               >
                 View attendance history
               </Button>
+              <CheckOutButton
+                attendanceId={attendanceRecord.id}
+                sessionTitle={session.title}
+                onCheckedOut={() => navigate('/member/events')}
+                className="w-full"
+              />
               <Button onClick={() => setShowEmergencyLeave(true)} variant="outline" className="w-full">
                 Request Emergency Leave (Optional)
               </Button>

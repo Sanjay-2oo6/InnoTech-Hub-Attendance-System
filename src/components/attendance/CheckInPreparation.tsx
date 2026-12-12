@@ -2,6 +2,7 @@ import { AlertCircle, Camera, Info, MapPin, ShieldCheck } from 'lucide-react'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { formatReportingInterval } from '@/lib/attendance-utils'
 import { formatEventDate, formatEventTime } from '@/lib/event-utils'
 import type { EventDetail } from '@/types/event'
 
@@ -106,16 +107,17 @@ export function CheckInPreparation({
           </p>
           <ul className="list-disc space-y-1 pl-5">
             <li>
-              Your coordinates and accuracy are captured once, at the moment you check in, and sent
-              to the organisation&apos;s server to verify you were on site.
+              Your coordinates and accuracy are captured when you check in, and sent to the
+              organisation&apos;s server to verify you were on site.
             </li>
             <li>
               Your photo is taken on this device and sent with the check-in. It is not shared
               publicly.
             </li>
             <li>
-              Location is <strong>not</strong> tracked continuously by this screen — it is read once
-              when you capture it, and again only if you choose to recapture.
+              After you check in, your location keeps being sent about every{' '}
+              {formatReportingInterval(session.gps_update_interval)} while that page stays open, so
+              the organiser can see you are on site. It stops when you check out or close the page.
             </li>
           </ul>
           <p>

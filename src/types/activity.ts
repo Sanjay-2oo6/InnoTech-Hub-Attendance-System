@@ -328,7 +328,7 @@ export interface ActivityListItem {
  * Matches backend ActivityCreate schema (backend/app/schemas/activity.py):
  * - session_id (not event_id)
  * - title, description, category, priority
- * - Backend only accepts these fields; extras will cause 422
+ * - optional schedule, estimated hours and instructions
  */
 export interface CreateActivityRequest {
   session_id?: string  // Backend expects session_id (optional UUID)
@@ -336,23 +336,17 @@ export interface CreateActivityRequest {
   description?: string  // Backend expects optional string
   category: string  // Backend expects required string
   priority: ActivityPriority  // Backend expects uppercase: LOW|MEDIUM|HIGH|CRITICAL
+  start_date?: string | null  // YYYY-MM-DD
+  due_date?: string | null  // YYYY-MM-DD
+  estimated_hours?: number | null
+  instructions?: string | null
 }
 
 /**
- * Update activity request payload.
+ * Update activity request payload. Omitted fields are left unchanged; null
+ * clears a date, the hours or the instructions.
  */
-export interface UpdateActivityRequest {
-  title?: string
-  description?: string
-  category?: ActivityCategory
-  priority?: ActivityPriority
-  event_id?: string
-  start_date?: string
-  due_date?: string
-  estimated_hours?: number
-  instructions?: string
-  success_criteria?: string[]
-}
+export type UpdateActivityRequest = Partial<Omit<CreateActivityRequest, 'session_id'>>
 
 /**
  * Publish activity request (move from draft to published).
@@ -468,35 +462,6 @@ export interface AssignmentConflict {
     current_activity_status?: string
     [key: string]: unknown
   }
-}
-
-/**
- * Bulk assignment request payload.
- * 
- * @deprecated This type is for an endpoint NOT in the API Contract and will be removed.
- * The API Contract does not support POST /activities/{id}/assignments/bulk.
- * Assign members one at a time using POST /activities/{activityId}/assignments.
- */
-export interface BulkAssignmentRequest {
-  user_ids: string[]
-  start_date?: string
-  notes?: string
-  hours_estimated?: number
-}
-
-/**
- * Bulk assignment result.
- * 
- * @deprecated This type is for an endpoint NOT in the API Contract and will be removed.
- * The API Contract does not support POST /activities/{id}/assignments/bulk.
- */
-export interface BulkAssignmentResult {
-  created: Assignment[]
-  failed: string[]
-  errors: Array<{
-    user_id: string
-    reason: string
-  }>
 }
 
 /**
