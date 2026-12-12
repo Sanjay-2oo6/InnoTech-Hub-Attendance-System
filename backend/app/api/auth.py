@@ -8,7 +8,8 @@ from pydantic import BaseModel
 from app.core.database import get_db
 from app.core.security import get_current_user, require_admin
 from app.schemas.auth import LoginRequest, TokenResponse, UserRead
-from app.services import auth_service
+from app.schemas.user import ChangePasswordRequest
+from app.services import auth_service, user_service
 
 router = APIRouter()
 me_router = APIRouter()
@@ -25,6 +26,16 @@ async def login(data: LoginRequest, db: AsyncSession = Depends(get_db)):
 async def get_me(current_user = Depends(get_current_user)):
     """Get current user profile."""
     return current_user
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+async def change_password(
+    data: ChangePasswordRequest,
+    current_user = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    """Change the signed-in user's password and sign them out on every device."""
+    await user_service.change_own_password(current_user, data.current_password, data.new_password, db)
 
 
 # M24 Admin Security Endpoints

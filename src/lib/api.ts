@@ -145,13 +145,16 @@ interface BackendErrorShape {
   success?: boolean
   message?: string
   errors?: Array<{ code?: string; details?: unknown }>
+  /** FastAPI: HTTPException detail, or a list of request validation errors. */
+  detail?: string | { code?: string; message?: string } | Array<{ msg?: string }>
 }
 
 /**
  * Flatten any backend/network error into the shared ApiError shape.
- * Handles both documented envelopes:
+ * Handles the documented envelopes, plus FastAPI's own:
  *   1. { error: { code, message, details } }
  *   2. { success: false, message, errors: [{ code, details }] }
+ *   3. { detail: { code, message } } (HTTPException) or a list of validation errors
  */
 export function normalizeApiError(error: unknown): ApiError {
   if (axios.isAxiosError(error)) {
@@ -193,6 +196,25 @@ export function normalizeApiError(error: unknown): ApiError {
         message: data.message ?? 'Something went wrong.',
         status,
         details: data.errors[0]?.details,
+      }
+    }
+
+    // Envelope 3 — what the backend's HTTPExceptions actually produce
+    const detail = data?.detail
+    if (Array.isArray(detail)) {
+      return {
+        code: 'VALIDATION_ERROR',
+        message: detail[0]?.msg ?? 'Please check the details you entered.',
+        status,
+        details: detail,
+      }
+    }
+    if (typeof detail === 'object' && detail !== null && (detail.code || detail.message)) {
+      return {
+        code: detail.code ?? 'UNKNOWN_ERROR',
+        message: detail.message ?? 'Something went wrong.',
+        status,
+        details: detail,
       }
     }
 

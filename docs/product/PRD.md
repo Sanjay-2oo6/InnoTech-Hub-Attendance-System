@@ -83,6 +83,19 @@ in Phase 1.
   structure — Presence Events/Activities/Corrections sheets are Phase 2+).
 - FR-17: Exports are generated on demand from the PostgreSQL database (not hand-maintained files).
 
+### 5.5 User accounts
+Added after the original scope, which did not say how accounts are created. Numbered after the
+last existing requirement so that no earlier ID changes.
+
+- FR-114: An Admin creates Member accounts with a name, email and temporary password. There is no
+  public sign-up.
+- FR-115: An Admin can change a Member's name and email, and reset their password. Admin accounts
+  cannot be created or edited this way; the first one is created at deployment
+  (`backend/create_admin.py`).
+- FR-116: Any logged-in user can change their own password by confirming the current one.
+- FR-117: Changing or resetting a password signs that user out on every device.
+- FR-118: An email belongs to one account only, ignoring upper/lower case, including at login.
+
 ## 6. Non-functional requirements
 
 | Area | Requirement |

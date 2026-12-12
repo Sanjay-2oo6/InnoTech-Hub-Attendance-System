@@ -32,6 +32,7 @@ const ApplyTemplatePage = lazy(() => import('@/pages/admin/ApplyTemplatePage').t
 const ActivityReportsPage = lazy(() => import('@/pages/admin/ActivityReportsPage').then(m => ({ default: m.ActivityReportsPage })))
 const AdminReportingHubPage = lazy(() => import('@/pages/admin/AdminReportingHubPage').then(m => ({ default: m.AdminReportingHubPage })))
 const AdminBlocksPage = lazy(() => import('@/pages/admin/AdminBlocksPage').then(m => ({ default: m.AdminBlocksPage })))
+const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage').then(m => ({ default: m.AdminUsersPage })))
 
 // Member pages (eager imports for offline support)
 // NOTE: import each page from its own module, never from the '@/pages/member'
@@ -51,6 +52,7 @@ import { MemberActivitySubmitPage } from '@/pages/member/MemberActivitySubmitPag
 
 // Shared pages (lazy for code splitting)
 import { NotificationsPage } from '@/pages/NotificationsPage'
+const AccountPage = lazy(() => import('@/pages/AccountPage').then(m => ({ default: m.AccountPage })))
 const NotFoundPage = lazy(() => import('@/pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })))
 const UnauthorizedPage = lazy(() => import('@/pages/UnauthorizedPage').then(m => ({ default: m.UnauthorizedPage })))
 
@@ -110,7 +112,9 @@ export function AppRoutes() {
               <Route path="/admin/reports" element={<ActivityReportsPage />} />
               <Route path="/admin/reporting" element={<AdminReportingHubPage />} />
               <Route path="/admin/blocks" element={<AdminBlocksPage />} />
+              <Route path="/admin/users" element={<AdminUsersPage />} />
               <Route path="/admin/notifications" element={<NotificationsPage />} />
+              <Route path="/admin/account" element={<AccountPage />} />
             </Route>
           </Route>
 
@@ -129,6 +133,7 @@ export function AppRoutes() {
               <Route path="/member/assignments/:assignmentId" element={<MemberAssignmentDetailPage />} />
               <Route path="/member/assignments" element={<MemberActivityDashboardPage />} />
               <Route path="/member/notifications" element={<NotificationsPage />} />
+              <Route path="/member/account" element={<AccountPage />} />
             </Route>
           </Route>
         </Route>

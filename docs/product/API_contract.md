@@ -181,6 +181,51 @@ on app reload to restore session state.
 
 ---
 
+### POST /auth/change-password
+
+**Purpose:** Change the signed-in user's own password. Every token issued before the change stops
+working, including the one used for this request.
+
+**Auth required:** Yes (any role)
+
+**Request:** `current_password` (string, required), `new_password` (string, required, 8–128 characters)
+
+**Response 204 — Password changed (no body)**
+
+**Response 400:** `INVALID_CURRENT_PASSWORD` or `PASSWORD_UNCHANGED`. Not 401, because the session
+itself is valid.
+
+---
+
+## User Management
+
+Administrators only; any other caller receives 403. Errors are returned as
+`{ "detail": { "code": "...", "message": "..." } }`, and invalid fields as 422.
+
+A user is `{ "id", "full_name", "email", "role", "created_at" }`. Passwords are never returned.
+
+### GET /users
+
+**Response 200 —** array of every user, ordered by name.
+
+### POST /users
+
+**Purpose:** Create a member account. The role is always `member`.
+
+**Request:** `full_name`, `email`, `password` (all required; password 8–128 characters)
+
+**Response 201 —** the created user. **Response 409 —** `EMAIL_ALREADY_EXISTS`.
+
+### PATCH /users/{id}
+
+**Purpose:** Change a member's `full_name`, `email` or `password`. Omitted fields are unchanged.
+Setting a password signs the member out on every device.
+
+**Response 200 —** the updated user. **Response 403 —** `NOT_A_MEMBER` (administrator accounts).
+**Response 404 —** `USER_NOT_FOUND`. **Response 409 —** `EMAIL_ALREADY_EXISTS`.
+
+---
+
 ## Events
 
 ### POST /sessions

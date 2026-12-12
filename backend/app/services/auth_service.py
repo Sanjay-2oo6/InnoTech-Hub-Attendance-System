@@ -4,7 +4,7 @@ from datetime import timedelta, datetime, timezone
 from typing import Optional
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from fastapi import HTTPException, status
 
 from app.models.user import User
@@ -135,7 +135,7 @@ async def authenticate_user(email: str, password: str, db: AsyncSession) -> User
         HTTPException: If authentication fails (invalid credentials or account locked)
     """
     # Get user by email
-    result = await db.execute(select(User).where(User.email == email))
+    result = await db.execute(select(User).where(func.lower(User.email) == email.lower()))
     user = result.scalar_one_or_none()
     
     if not user:
@@ -177,7 +177,7 @@ async def login(email: str, password: str, db: AsyncSession) -> dict:
         HTTPException: If authentication fails
     """
     # Get user by email
-    result = await db.execute(select(User).where(User.email == email))
+    result = await db.execute(select(User).where(func.lower(User.email) == email.lower()))
     user = result.scalar_one_or_none()
     
     if not user:

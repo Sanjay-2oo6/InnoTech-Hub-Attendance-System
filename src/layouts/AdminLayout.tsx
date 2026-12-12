@@ -8,6 +8,7 @@ import {
   LayoutTemplate,
   ListChecks,
   ShieldOff,
+  Users,
 } from 'lucide-react'
 import { DashboardShell, type NavItem } from './DashboardShell'
 
@@ -29,6 +30,7 @@ const adminNav: NavItem[] = [
   // organisation-wide reporting hub (events / attendance / presence / volunteers).
   { label: 'Reports', to: '/admin/reports', icon: FileBarChart },
   { label: 'Analytics', to: '/admin/reporting', icon: BarChart3 },
+  { label: 'Users', to: '/admin/users', icon: Users },
   { label: 'Blocks', to: '/admin/blocks', icon: ShieldOff },
   { label: 'Notifications', to: '/admin/notifications', icon: Bell },
 ]

@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
-from app.api import auth, sessions, attendance, attendance_photos, presence, reports, activities, assignments, progress, reviews, templates, blocks, notifications, tickets, activity_history, sync
+from app.api import auth, sessions, attendance, attendance_photos, presence, reports, activities, assignments, progress, reviews, templates, blocks, notifications, tickets, activity_history, sync, users
 
 # M24 Background Processing
 from app.services.background_processing_service import (
@@ -84,6 +84,7 @@ app.include_router(notifications.router, prefix="/notifications", tags=["Notific
 app.include_router(tickets.router, prefix="/tickets", tags=["Tickets"])
 app.include_router(activity_history.router, prefix="/activity", tags=["Activity History"])
 app.include_router(sync.router, tags=["Synchronization"])
+app.include_router(users.router, prefix="/users", tags=["Users"])
 
 # Import cleanup router
 from app.api import cleanup

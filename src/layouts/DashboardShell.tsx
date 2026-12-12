@@ -77,6 +77,7 @@ export function DashboardShell({ roleLabel, navItems }: DashboardShellProps) {
 
   const count = useNotificationToaster()
   const notificationsPath = user?.role === 'admin' ? '/admin/notifications' : '/member/notifications'
+  const accountPath = user?.role === 'admin' ? '/admin/account' : '/member/account'
   const initials = getInitials(user?.full_name)
 
   return (
@@ -159,16 +160,22 @@ export function DashboardShell({ roleLabel, navItems }: DashboardShellProps) {
                 </span>
               )}
             </NavLink>
-            <div className="hidden text-right sm:block">
-              <p className="text-sm font-medium leading-tight">{user?.full_name ?? 'User'}</p>
-              <p className="text-xs capitalize text-muted-foreground">{user?.role}</p>
-            </div>
-            <span
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary"
-              aria-hidden="true"
+            <NavLink
+              to={accountPath}
+              aria-label="My account"
+              className="flex items-center gap-3 rounded-md p-1 transition-colors hover:bg-accent"
             >
-              {initials}
-            </span>
+              <div className="hidden text-right sm:block">
+                <p className="text-sm font-medium leading-tight">{user?.full_name ?? 'User'}</p>
+                <p className="text-xs capitalize text-muted-foreground">{user?.role}</p>
+              </div>
+              <span
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary"
+                aria-hidden="true"
+              >
+                {initials}
+              </span>
+            </NavLink>
             <Button variant="ghost" size="sm" onClick={handleLogout}>
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Log out</span>
