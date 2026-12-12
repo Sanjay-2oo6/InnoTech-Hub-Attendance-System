@@ -99,3 +99,8 @@ export function getCheckInStatusMessage(status: AttendanceStatus, rejectionReaso
       return 'Unknown status.'
   }
 }
+
+/** The backend reports 0 for anybody inside the venue. */
+export function formatVenueDistance(meters: number): string {
+  return meters === 0 ? 'Inside the venue' : `${Math.round(meters)} m`
+}

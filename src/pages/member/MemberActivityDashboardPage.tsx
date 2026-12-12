@@ -1,5 +1,5 @@
 /**
- * Member Activity Dashboard Page — Phase 3 Milestone 13
+ * Member Activity Dashboard Page â€” Phase 3 Milestone 13
  *
  * Displays member's assignments with filtering and status overview.
  * Shows stats and allows quick actions like start/cancel.
@@ -138,7 +138,7 @@ function AssignmentRow({
 
           {assignment.status === "IN_PROGRESS" && (
             <div className="text-sm text-green-700 bg-green-50 p-3 rounded border border-green-200">
-              ? Assignment in progress
+              Assignment in progress
             </div>
           )}
         </div>
@@ -246,7 +246,7 @@ export function MemberActivityDashboardPage() {
                 variant={filterStatus === status ? "default" : "outline"}
                 onClick={() => setFilterStatus(status)}
               >
-                {status === "overdue" ? "?? Overdue" : status === "all" ? "All" : getAssignmentStatusLabel(status)}
+                {status === "overdue" ? "Overdue" : status === "all" ? "All" : getAssignmentStatusLabel(status)}
               </Button>
             ))}
           </div>

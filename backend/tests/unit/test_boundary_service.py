@@ -558,3 +558,33 @@ def test_calculate_distance_to_boundary_far_from_boundary():
     # Distance should be large (several thousand km)
     assert isinstance(distance, float)
     assert distance > 100000  # At least 100km in meters
+
+
+# A venue about 1.5 km wide, at the latitude of Hyderabad
+HYDERABAD_VENUE = {
+    "type": "Polygon",
+    "coordinates": [[
+        [78.421, 17.519], [78.435, 17.519], [78.435, 17.531], [78.421, 17.531], [78.421, 17.519]
+    ]]
+}
+
+
+def test_distance_is_zero_inside_the_venue():
+    assert boundary_service.calculate_distance_to_boundary(17.5248, 78.4277, HYDERABAD_VENUE) == 0
+
+
+@pytest.mark.parametrize("lat, lng, expected", [
+    (17.525, 78.436, 106.2),   # 0.001 degrees east of the east edge
+    (17.532, 78.428, 110.7),   # 0.001 degrees north of the north edge
+    (17.532, 78.436, 153.4),   # beyond the north-east corner
+])
+def test_distance_outside_matches_wgs84(lat, lng, expected):
+    distance = boundary_service.calculate_distance_to_boundary(lat, lng, HYDERABAD_VENUE)
+    assert distance == pytest.approx(expected, abs=0.2)
+
+
+def test_nearest_edge_is_chosen_in_meters_not_degrees():
+    # At 60 degrees north a degree of longitude is half as long as one of latitude.
+    venue = {"type": "Polygon", "coordinates": [[[0, 60], [1, 61], [0, 61], [0, 60]]]}
+    distance = boundary_service.calculate_distance_to_boundary(60.4, 0.6, venue)
+    assert distance == pytest.approx(9881, abs=5)  # in degrees: 12430

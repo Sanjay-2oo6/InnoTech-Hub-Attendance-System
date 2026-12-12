@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { monitoringService } from '@/services/monitoring-service'
+import { getBestPosition } from '@/lib/best-position'
 import { logger } from '@/lib/logger'
 import { isApiError } from '@/lib/api'
 
@@ -12,7 +13,7 @@ import { isApiError } from '@/lib/api'
  * itself — every "currently present" figure was derived from a single event.
  *
  * Design notes:
- *  • One reading per interval, via `getCurrentPosition` rather than
+ *  • One short sample per interval, via `getBestPosition` rather than a permanent
  *    `watchPosition`. Continuous watching drains a phone battery over a
  *    multi-hour session for readings nobody consumes between beats, and the
  *    privacy notice tells the volunteer their location is sampled, not tracked.
@@ -75,12 +76,11 @@ export function usePresenceHeartbeat({
     setIsSending(true)
 
     try {
-      const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject, {
-          enableHighAccuracy: true,
-          timeout: GEOLOCATION_TIMEOUT_MS,
-          maximumAge: 0,
-        })
+      // Sample briefly: a longer search every interval would drain the battery.
+      const position = await getBestPosition({
+        goodEnoughMeters: 20,
+        sampleMs: 4_000,
+        timeoutMs: GEOLOCATION_TIMEOUT_MS,
       })
 
       if (!activeRef.current) return

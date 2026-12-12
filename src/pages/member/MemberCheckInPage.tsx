@@ -21,6 +21,7 @@ import { formatEventDate, formatEventTime } from '@/lib/event-utils'
 import { Badge } from '@/components/ui/badge'
 import {
   formatAttendanceTime,
+  formatVenueDistance,
   getAttendanceStatusColor,
   getAttendanceStatusLabel,
   getCheckInStatusMessage,
@@ -319,7 +320,7 @@ export function MemberCheckInPage() {
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">Distance from venue</dt>
-                <dd className="font-medium">{Math.round(attendanceRecord.distance_meters)} m</dd>
+                <dd className="font-medium">{formatVenueDistance(attendanceRecord.distance_meters)}</dd>
               </div>
               <div>
                 <dt className="text-xs text-muted-foreground">GPS accuracy</dt>

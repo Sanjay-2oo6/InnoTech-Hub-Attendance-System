@@ -46,6 +46,8 @@ interface BoundaryCaptureProps {
   boundaryType?: BoundaryType
 }
 
+const REQUIRED_ACCURACY_METERS = 10
+
 type CaptureMethod = 'manual' | 'gps'
 
 // Component to auto-fit map bounds when corners change
@@ -71,7 +73,14 @@ export function BoundaryCapture({ initialBoundary, onChange, disabled = false, b
   const [corners, setCorners] = useState<Corner[]>([])
   const [isCapturing, setIsCapturing] = useState(false)
   const [gpsError, setGpsError] = useState<string | null>(null)
-  const geo = useGeolocation({ enableHighAccuracy: true, timeout: 30000, maximumAge: 0 })
+  // Show every reading, however rough: hiding them left laptops on "Acquiring…"
+  const geo = useGeolocation({
+    enableHighAccuracy: true,
+    timeout: 30000,
+    maximumAge: 0,
+    minAccuracy: Infinity,
+    distanceThreshold: 0,
+  })
 
   // Parse initial boundary when component mounts
   useEffect(() => {
@@ -219,8 +228,11 @@ export function BoundaryCapture({ initialBoundary, onChange, disabled = false, b
       }
 
       // Enforce accuracy threshold (prefer 5-10 meters)
-      if (pos.accuracy && pos.accuracy > 10) {
-        setGpsError(`Waiting for accurate GPS... Current accuracy: ${Math.round(pos.accuracy)}m`)
+      if (pos.accuracy && pos.accuracy > REQUIRED_ACCURACY_METERS) {
+        setGpsError(
+          `This device's location is only accurate to ${Math.round(pos.accuracy)} m, and corners need ` +
+            `${REQUIRED_ACCURACY_METERS} m or better. Try a phone outdoors, or use Manual Entry.`,
+        )
         setIsCapturing(false)
         return
       }

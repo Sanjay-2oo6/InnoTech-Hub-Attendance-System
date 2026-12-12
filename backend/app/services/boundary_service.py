@@ -212,52 +212,29 @@ def point_in_captured_points(lat: float, lng: float, points: List[Dict[str, floa
 
 def calculate_distance_to_boundary(lat: float, lng: float, geojson_data: dict) -> float:
     """
-    Calculate distance from a point to the nearest point on the boundary polygon.
-    Uses geodesic distance (Haversine) for accurate geographic distance.
+    Distance in meters from a point to the venue: 0 inside it, otherwise to its
+    nearest edge.
     
-    Args:
-        lat: Latitude in decimal degrees
-        lng: Longitude in decimal degrees
-        geojson_data: GeoJSON Polygon object
-        
-    Returns:
-        Distance in meters to the nearest point on the boundary
+    The polygon is laid out in meters around the point, using the WGS84 earth
+    shape at that latitude. Measuring in degrees instead picks the wrong nearest
+    edge, because a degree of longitude is shorter than a degree of latitude.
     """
-    from math import radians, sin, cos, sqrt, atan2
-    
-    def haversine(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
-        """Calculate Haversine distance between two points in meters."""
-        R = 6371000  # Earth radius in meters
-        
-        phi1 = radians(lat1)
-        phi2 = radians(lat2)
-        delta_phi = radians(lat2 - lat1)
-        delta_lambda = radians(lng2 - lng1)
-        
-        a = sin(delta_phi / 2) ** 2 + cos(phi1) * cos(phi2) * sin(delta_lambda / 2) ** 2
-        c = 2 * atan2(sqrt(a), sqrt(1 - a))
-        
-        return R * c
+    from math import cos, radians, sin, sqrt
+    from shapely.ops import transform
     
     try:
-        # Create shapely polygon from GeoJSON
-        polygon = shape(geojson_data)
+        equator_radius = 6378137.0
+        eccentricity_squared = 0.00669437999014
+        phi = radians(lat)
+        curve = 1 - eccentricity_squared * sin(phi) ** 2
+        meters_per_lat = radians(1) * equator_radius * (1 - eccentricity_squared) / curve ** 1.5
+        meters_per_lng = radians(1) * equator_radius * cos(phi) / sqrt(curve)
         
-        # Create point (shapely uses lng, lat order)
-        point = Point(lng, lat)
-        
-        # If point is inside, distance to boundary is from point to exterior
-        # If point is outside, distance is also from point to exterior
-        # Get the exterior boundary
-        boundary = polygon.exterior
-        
-        # Find nearest point on boundary
-        nearest_point = boundary.interpolate(boundary.project(point))
-        
-        # Calculate haversine distance
-        distance = haversine(lat, lng, nearest_point.y, nearest_point.x)
-        
-        return distance
+        venue = transform(
+            lambda x, y, z=None: ((x - lng) * meters_per_lng, (y - lat) * meters_per_lat),
+            shape(geojson_data)
+        )
+        return venue.distance(Point(0, 0))
         
     except Exception as e:
         print(f"Error calculating distance to boundary: {e}")

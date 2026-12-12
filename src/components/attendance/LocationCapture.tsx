@@ -24,7 +24,7 @@ export function LocationCapture({
 }: LocationCaptureProps) {
   const geolocation = useGeolocation({
     enableHighAccuracy: true,
-    timeout: 10000,
+    timeout: 20000,
   })
 
   useEffect(() => {
@@ -76,7 +76,7 @@ export function LocationCapture({
         {geolocation.loading && (
           <div className="flex items-center justify-center py-8">
             <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
-            <span className="ml-3 text-sm text-muted-foreground">Capturing location...</span>
+            <span className="ml-3 text-sm text-muted-foreground">Finding your most accurate location. This can take a few seconds…</span>
           </div>
         )}
 

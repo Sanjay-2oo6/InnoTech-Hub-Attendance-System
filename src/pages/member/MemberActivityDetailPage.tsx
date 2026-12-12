@@ -1,6 +1,6 @@
 import { logger } from '@/lib/logger'
 /**
- * Member Activity Detail Page — Phase 3 Milestone 13 & 14
+ * Member Activity Detail Page â€” Phase 3 Milestone 13 & 14
  *
  * Displays full activity details with member's assignment status.
  * Supports:
@@ -87,7 +87,7 @@ export function MemberActivityDetailPage() {
   // Progress hooks
   const { data: progressTimeline, isLoading: progressLoading } = useAssignmentProgress(memberAssignment?.id || '')
 
-  // Evidence hooks — scoped to the member's assignment, not the activity
+  // Evidence hooks â€” scoped to the member's assignment, not the activity
   const { data: evidence, isLoading: evidenceLoading, error: evidenceError } =
     useEvidenceGalleryQuery(memberAssignment?.id)
 
@@ -363,7 +363,7 @@ export function MemberActivityDetailPage() {
               <Alert>
                 <CheckCircle className="h-4 w-4 text-green-600" />
                 <AlertDescription className="text-green-700">
-                  ? This assignment has been created. You can start working on it immediately.
+                  This assignment has been created. You can start working on it immediately.
                 </AlertDescription>
               </Alert>
             )}
@@ -373,12 +373,12 @@ export function MemberActivityDetailPage() {
               <Alert>
                 <CheckCircle className="h-4 w-4 text-blue-600" />
                 <AlertDescription className="text-blue-700">
-                  ? You are currently working on this activity. Add progress updates and evidence below.
+                  You are currently working on this activity. Add progress updates and evidence below.
                 </AlertDescription>
               </Alert>
             )}
 
-            {/* Start Activity Button — only ASSIGNED assignments show Start button */}
+            {/* Start Activity Button â€” only ASSIGNED assignments show Start button */}
             {/* IN_PROGRESS assignments are already started - show progress/evidence UI instead */}
             {/* ISSUE #2 FIX: Only show Start button when status is exactly ASSIGNED, not IN_PROGRESS */}
             {memberAssignment.status === 'ASSIGNED' && (
@@ -423,7 +423,7 @@ export function MemberActivityDetailPage() {
               </div>
             )}
 
-            {/* Add Progress Update Button — only IN_PROGRESS assignments may receive updates per contract */}
+            {/* Add Progress Update Button â€” only IN_PROGRESS assignments may receive updates per contract */}
             {memberAssignment.status === 'IN_PROGRESS' && (
               <div className="flex gap-3 pt-4 border-t">
                 {showProgressForm ? (
@@ -514,7 +514,7 @@ export function MemberActivityDetailPage() {
       {/* Evidence Section */}
       {memberAssignment && (
         <>
-          {/* Progress Timeline — reusable, read-only chronological view */}
+          {/* Progress Timeline â€” reusable, read-only chronological view */}
           {memberAssignment.status !== 'ASSIGNED' && (
             <div className="mt-6">
               <ActivityProgressTimeline

@@ -18,7 +18,11 @@ import { Pagination } from '@/components/common/Pagination'
 import { reportingService } from '@/services/reporting-service'
 import { buildExportFilename, downloadBlob } from '@/lib/download'
 import { formatEventDateTime } from '@/lib/event-utils'
-import { getAttendanceStatusColor, getAttendanceStatusLabel } from '@/lib/attendance-utils'
+import {
+  formatVenueDistance,
+  getAttendanceStatusColor,
+  getAttendanceStatusLabel,
+} from '@/lib/attendance-utils'
 import {
   ATTENDANCE_PAGE_SIZE,
   ATTENDANCE_STATUSES,
@@ -223,7 +227,7 @@ export function SessionCheckInsTable({
                     <tr key={record.id} className="border-b last:border-0">
                       <td className="py-2 pr-4 font-medium">{record.member_name}</td>
                       <td className="py-2 pr-4">{formatEventDateTime(record.check_in_time)}</td>
-                      <td className="py-2 pr-4">{Math.round(record.distance_meters)} m</td>
+                      <td className="py-2 pr-4">{formatVenueDistance(record.distance_meters)}</td>
                       <td className="py-2 pr-4">±{Math.round(record.gps_accuracy_meters)} m</td>
                       <td className="py-2">
                         <Badge className={getAttendanceStatusColor(record.final_status)}>

@@ -653,7 +653,7 @@ export async function clearAllPendingOperations(): Promise<void> {
 }
 
 // ========================================================================
-// STAGE 1 READ-SIDE CACHING — Session, Activity, Member Activity Cache
+// STAGE 1 READ-SIDE CACHING â€” Session, Activity, Member Activity Cache
 // ========================================================================
 
 /**

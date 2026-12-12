@@ -1,5 +1,5 @@
 /**
- * Login-Time Preload Hook — Offline Data Initialization
+ * Login-Time Preload Hook â€” Offline Data Initialization
  *
  * On successful member login, preloads and persists:
  * 1. The member's eligible session to cached_sessions

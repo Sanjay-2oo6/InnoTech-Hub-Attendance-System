@@ -20,7 +20,7 @@ import {
  * Member dashboard.
  *
  * Previously four "Coming soon" placeholder cards. The underlying features now
- * exist, so the cards are real entry points — leaving them as placeholders
+ * exist, so the cards are real entry points â€” leaving them as placeholders
  * would have told volunteers the app could not do things it can.
  *
  * Post-login entry point: Preloads member session and activity data for offline access.
@@ -46,7 +46,7 @@ export function MemberDashboardPage() {
     <div className="space-y-8">
       <PageHeader
         title={`Hi, ${firstName}`}
-        description="Your volunteer dashboard — find sessions, check in, and track your attendance."
+        description="Your volunteer dashboard â€” find sessions, check in, and track your attendance."
       />
 
       {activeBlock && (
@@ -73,7 +73,7 @@ export function MemberDashboardPage() {
             <div className="min-w-0">
               <p className="truncate font-medium">{activeEvent.title}</p>
               <p className="text-sm text-muted-foreground">
-                {formatEventTime(activeEvent.start_time)} – {formatEventTime(activeEvent.end_time)}
+                {formatEventTime(activeEvent.start_time)} â€“ {formatEventTime(activeEvent.end_time)}
               </p>
             </div>
             {checkedInIds.has(activeEvent.id) ? (
@@ -93,7 +93,7 @@ export function MemberDashboardPage() {
           title="Available sessions"
           description={
             eventsQuery.isLoading
-              ? 'Loading sessions…'
+              ? 'Loading sessionsâ€¦'
               : `${openEvents.length} session${openEvents.length === 1 ? '' : 's'} open for check-in.`
           }
           to="/member/events"
@@ -109,7 +109,7 @@ export function MemberDashboardPage() {
           title="Attendance history"
           description={
             historyQuery.isLoading
-              ? 'Loading history…'
+              ? 'Loading historyâ€¦'
               : `${history.length} record${history.length === 1 ? '' : 's'} so far.`
           }
           to="/member/attendance"
@@ -136,7 +136,7 @@ export function MemberDashboardPage() {
         </CardHeader>
         <CardContent>
           {eventsQuery.isLoading ? (
-            <p className="text-sm text-muted-foreground">Loading sessions…</p>
+            <p className="text-sm text-muted-foreground">Loading sessionsâ€¦</p>
           ) : eventsQuery.isError ? (
             <p className="text-sm text-destructive">Failed to load sessions.</p>
           ) : events.length === 0 ? (
@@ -148,7 +148,7 @@ export function MemberDashboardPage() {
                   <div className="min-w-0">
                     <p className="truncate font-medium">{event.title}</p>
                     <p className="text-xs text-muted-foreground">
-                      {formatEventTime(event.start_time)} – {formatEventTime(event.end_time)}
+                      {formatEventTime(event.start_time)} â€“ {formatEventTime(event.end_time)}
                     </p>
                   </div>
                   <Badge className={getEventStatusColor(event.status)}>

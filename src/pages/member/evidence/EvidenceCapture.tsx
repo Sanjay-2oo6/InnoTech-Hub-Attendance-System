@@ -3,20 +3,17 @@
  *
  * Allows members to capture photos/videos as evidence of completed work.
  * Features:
- * - Camera capture (photo & video)
- * - Gallery selection
- * - File picker
+ * - Live camera capture (photo & video); files cannot be picked (FR-42)
  * - Evidence requirements display
  * - Selected items preview
  * - Client-side limit enforcement
  * - Upload initiation
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
   Camera,
-  FileText,
   X,
   Upload,
   AlertCircle,
@@ -31,8 +28,8 @@ import { useOfflineState } from '@/lib/connectivity'
 import {
   DEFAULT_EVIDENCE_LIMITS,
   validateEvidenceBatch,
-  type CandidateFile,
 } from '@/lib/evidence/file-validation'
+import { EvidenceCamera } from '@/components/evidence/EvidenceCamera'
 import { EvidencePreview } from '@/components/evidence/EvidencePreview'
 import { UploadProgress } from './UploadProgress'
 import { Button } from '@/components/ui/button'
@@ -56,14 +53,12 @@ export function EvidenceCapture() {
   const { assignmentId } = useParams<{ assignmentId: string }>()
   const navigate = useNavigate()
   const isOffline = useOfflineState()
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const cameraInputRef = useRef<HTMLInputElement>(null)
-  const videoInputRef = useRef<HTMLInputElement>(null)
 
   const [selectedFiles, setSelectedFiles] = useState<FileToUpload[]>([])
   const [showRequirements, setShowRequirements] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [cameraSupported, setCameraSupported] = useState(true)
+  const [cameraMode, setCameraMode] = useState<'photo' | 'video' | null>(null)
+  const cameraSupported = Boolean(navigator.mediaDevices?.getUserMedia)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [uploadProgress, setUploadProgress] = useState<FileProgress[]>([])
   const [overallProgress, setOverallProgress] = useState(0)
@@ -71,13 +66,6 @@ export function EvidenceCapture() {
   const { mutate: uploadEvidence, isPending: isUploading } = useEvidenceUpload(
     assignmentId || '',
   )
-
-  // Check camera support
-  useEffect(() => {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      setCameraSupported(false)
-    }
-  }, [])
 
   if (!assignmentId) {
     return (
@@ -130,79 +118,24 @@ export function EvidenceCapture() {
 
   const generateLocalId = () => `evidence-${Date.now()}-${Math.random().toString(36).slice(2)}`
 
-  /**
-   * Process selected files and add to list.
-   */
-  const processFiles = async (files: FileList | null) => {
-    if (!files) return
-
-    const readErrors: string[] = []
-
-    // Probe video durations up front — the batch validator needs them to apply
-    // the duration limit, and it cannot await inside its own loop.
-    const candidates: CandidateFile[] = []
-    for (const file of Array.from(files)) {
-      if (file.type.startsWith('video/')) {
-        try {
-          candidates.push({ file, duration: await getVideoDuration(file) })
-        } catch {
-          readErrors.push(`${file.name}: Could not read video duration`)
-        }
-      } else {
-        candidates.push({ file })
-      }
-    }
-
-    // Single source of truth for limits/type/extension/duplicate rules. Counts
-    // the incoming batch against what is already staged, so one multi-select
-    // can no longer exceed the caps.
-    const { accepted, errors } = validateEvidenceBatch(candidates, {
+  const handleCapture = (file: File, duration?: number) => {
+    setCameraMode(null)
+    const { accepted, errors } = validateEvidenceBatch([{ file, duration }], {
       existing: selectedFiles.map((f) => ({ file: f.file, duration: f.duration })),
       limits: DEFAULT_EVIDENCE_LIMITS,
     })
-
-    const messages = [...readErrors, ...errors.map((e) => `${e.file_name}: ${e.reason}`)]
-
-    if (accepted.length > 0) {
-      setSelectedFiles((prev) => [
-        ...prev,
-        ...accepted.map((candidate) => ({
-          local_id: generateLocalId(),
-          file: candidate.file,
-          preview_url: URL.createObjectURL(candidate.file),
-          duration: candidate.duration,
-          upload_status: 'pending' as const,
-          progress: 0,
-        })),
-      ])
-    }
-
-    // Report rejections even when part of the batch succeeded — the previous
-    // implementation cleared the message whenever at least one file was added,
-    // so users silently lost files they thought they had attached.
-    setError(messages.length > 0 ? messages.join('; ') : null)
-  }
-
-  /**
-   * Get video duration.
-   */
-  const getVideoDuration = (file: File): Promise<number> => {
-    return new Promise((resolve, reject) => {
-      const video = document.createElement('video')
-      const fileUrl = URL.createObjectURL(file)
-
-      video.onloadedmetadata = () => {
-        URL.revokeObjectURL(fileUrl)
-        resolve(video.duration)
-      }
-
-      video.onerror = () => {
-        URL.revokeObjectURL(fileUrl)
-        reject(new Error('Could not load video'))
-      }
-
-      video.src = fileUrl
-    })
+    setSelectedFiles((prev) => [
+      ...prev,
+      ...accepted.map((candidate) => ({
+        local_id: generateLocalId(),
+        file: candidate.file,
+        preview_url: URL.createObjectURL(candidate.file),
+        duration: candidate.duration,
+        upload_status: 'pending' as const,
+        progress: 0,
+      })),
+    ])
+    setError(errors.length > 0 ? errors.map((e) => e.reason).join('; ') : null)
   }
 
   /**
@@ -216,36 +149,6 @@ export function EvidenceCapture() {
       }
       return prev.filter((f) => f.local_id !== localId)
     })
-  }
-
-  /**
-   * Handle file picker selection.
-   */
-  const handleFilePickerChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    processFiles(e.target.files)
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''
-    }
-  }
-
-  /**
-   * Handle camera capture.
-   */
-  const handleCameraCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
-    processFiles(e.target.files)
-    if (cameraInputRef.current) {
-      cameraInputRef.current.value = ''
-    }
-  }
-
-  /**
-   * Handle video capture.
-   */
-  const handleVideoCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
-    processFiles(e.target.files)
-    if (videoInputRef.current) {
-      videoInputRef.current.value = ''
-    }
   }
 
   /**
@@ -358,6 +261,15 @@ export function EvidenceCapture() {
 
   return (
     <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
+      {cameraMode && (
+        <EvidenceCamera
+          mode={cameraMode}
+          maxSeconds={EVIDENCE_LIMITS.max_video_duration}
+          onCapture={handleCapture}
+          onClose={() => setCameraMode(null)}
+        />
+      )}
+
       {/* Header */}
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -466,10 +378,10 @@ export function EvidenceCapture() {
               <CardTitle className="text-base">Capture Evidence</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 {/* Photo from camera */}
                 <button
-                  onClick={() => cameraInputRef.current?.click()}
+                  onClick={() => setCameraMode('photo')}
                   disabled={!canAddPhotos || !cameraSupported}
                   className="flex flex-col items-center gap-2 p-4 border-2 border-gray-200 rounded-lg hover:border-blue-400 hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                   title={!canAddPhotos ? 'Maximum photos reached' : 'Take a photo'}
@@ -480,7 +392,7 @@ export function EvidenceCapture() {
 
                 {/* Video from camera */}
                 <button
-                  onClick={() => videoInputRef.current?.click()}
+                  onClick={() => setCameraMode('video')}
                   disabled={!canAddVideos || !cameraSupported}
                   className="flex flex-col items-center gap-2 p-4 border-2 border-gray-200 rounded-lg hover:border-blue-400 hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
                   title={!canAddVideos ? 'Maximum videos reached' : 'Record a video'}
@@ -488,44 +400,12 @@ export function EvidenceCapture() {
                   <Play className="w-6 h-6 text-gray-600" />
                   <span className="text-sm font-medium text-gray-700">Video</span>
                 </button>
-
-                {/* File picker (allows selecting existing photos/videos) */}
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={!canAddPhotos && !canAddVideos}
-                  className="flex flex-col items-center gap-2 p-4 border-2 border-gray-200 rounded-lg hover:border-blue-400 hover:bg-blue-50 disabled:opacity-50 disabled:cursor-not-allowed transition-all"
-                  title={!canAddPhotos && !canAddVideos ? 'Limits reached' : 'Choose existing files'}
-                >
-                  <FileText className="w-6 h-6 text-gray-600" />
-                  <span className="text-sm font-medium text-gray-700">File</span>
-                </button>
               </div>
-
-              {/* Hidden file inputs */}
-              <input
-                ref={cameraInputRef}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={handleCameraCapture}
-                className="hidden"
-              />
-              <input
-                ref={videoInputRef}
-                type="file"
-                accept="video/*"
-                capture="environment"
-                onChange={handleVideoCapture}
-                className="hidden"
-              />
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*,video/*"
-                multiple
-                onChange={handleFilePickerChange}
-                className="hidden"
-              />
+              {!cameraSupported && (
+                <p className="mt-3 text-sm text-red-600">
+                  This browser cannot use a camera, so evidence can't be captured here.
+                </p>
+              )}
             </CardContent>
           </Card>
 
@@ -591,13 +471,13 @@ export function EvidenceCapture() {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">
-                Selected ({selectedFiles.length})
+                Captured ({selectedFiles.length})
               </CardTitle>
             </CardHeader>
             <CardContent>
               {selectedFiles.length === 0 ? (
                 <p className="text-sm text-gray-500 text-center py-8">
-                  No files selected yet
+                  Nothing captured yet
                 </p>
               ) : (
                 <div className="space-y-3 max-h-96 overflow-y-auto">

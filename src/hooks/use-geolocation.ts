@@ -1,4 +1,5 @@
 import { useState, useCallback, useRef } from 'react'
+import { getBestPosition } from '@/lib/best-position'
 
 export interface GeolocationState {
   latitude: number | null
@@ -70,7 +71,7 @@ export function useGeolocation(options: GeolocationOptions = {}) {
   const bestAccuracyRef = useRef<number | null>(null)
   const improvementWatchIdRef = useRef<number | null>(null)
 
-  // Single location capture
+  // Single location capture: the best of a few seconds of readings
   const captureLocation = useCallback(
     (): Promise<GeolocationState> => {
       return new Promise((resolve) => {
@@ -97,7 +98,7 @@ export function useGeolocation(options: GeolocationOptions = {}) {
           return
         }
 
-        navigator.geolocation.getCurrentPosition(
+        getBestPosition({ timeoutMs: timeout }).then(
           (position) => {
             const { latitude, longitude, accuracy } = position.coords
             const timestamp = new Date(position.timestamp).toISOString()
@@ -115,7 +116,7 @@ export function useGeolocation(options: GeolocationOptions = {}) {
             lastAcceptedPosition.current = { lat: latitude, lng: longitude }
             resolve(newState)
           },
-          (error) => {
+          (error: GeolocationPositionError) => {
             let errorMessage = 'Unable to get your location.'
 
             switch (error.code) {
@@ -142,15 +143,10 @@ export function useGeolocation(options: GeolocationOptions = {}) {
             setState(newState)
             resolve(newState)
           },
-          {
-            enableHighAccuracy,
-            timeout,
-            maximumAge,
-          },
         )
       })
     },
-    [enableHighAccuracy, timeout, maximumAge],
+    [timeout],
   )
 
   // Watch location (real-time updates with filtering)
