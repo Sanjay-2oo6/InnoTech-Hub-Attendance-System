@@ -135,7 +135,7 @@ export const evidenceService = {
       file_size: v.file_size_bytes || 0,
       mime_type: v.mime_type || 'video/mp4',
       url: `${env.apiBaseUrl}/storage/evidence/${normalizeUrl(v.url)}`,
-      duration: v.duration_seconds,
+      duration: v.duration_seconds ?? undefined,
       upload_status: 'succeeded' as const,
       created_at: v.captured_at,
       synchronized_at: v.captured_at,

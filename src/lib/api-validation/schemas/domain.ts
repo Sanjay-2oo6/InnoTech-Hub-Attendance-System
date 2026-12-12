@@ -186,7 +186,8 @@ const evidenceVideoItemSchema = z
     url: z.string(),
     file_size_bytes: z.number(),
     mime_type: z.string(),
-    duration_seconds: z.number().optional(),
+    // null for every uploaded video: the upload endpoint does not receive a length
+    duration_seconds: z.number().nullish(),
     captured_at: z.string(),
   })
   .passthrough()

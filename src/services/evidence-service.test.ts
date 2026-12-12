@@ -121,6 +121,22 @@ describe('evidenceService', () => {
       expect(result[1].duration).toBe(30)
     })
 
+    it('accepts a video whose length is unknown', async () => {
+      vi.mocked(api.get).mockResolvedValue({
+        data: {
+          data: {
+            photos: [{ id: 'p1', url: 'a/p1.jpg', file_size_bytes: 1, mime_type: 'image/jpeg', captured_at: '2026-08-01T10:00:00Z' }],
+            videos: [{ id: 'v1', url: 'a/v1.mp4', file_size_bytes: 1, mime_type: 'video/mp4', captured_at: '2026-08-01T11:00:00Z', duration_seconds: null }],
+          },
+        },
+      })
+
+      const result = await evidenceService.getEvidence('assign1')
+
+      expect(result.map((item) => item.file_type)).toEqual(['photo', 'video'])
+      expect(result[1].duration).toBeUndefined()
+    })
+
     it('returns empty array when response has no photos or videos', async () => {
       vi.mocked(api.get).mockResolvedValue({
         data: { data: { photos: [], videos: [] } },
