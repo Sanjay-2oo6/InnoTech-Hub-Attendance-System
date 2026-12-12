@@ -56,7 +56,7 @@ export function AdminReportingPage() {
       ) : report ? (
         <>
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
-            <Stat label="Registered" value={report.total_registered} />
+            <Stat label="Members" value={report.total_registered} />
             <Stat label="Checked in" value={report.checked_in} accent="text-green-600" />
             <Stat label="Checked out" value={report.checked_out} accent="text-blue-600" />
             <Stat label="Absent" value={report.absent} accent="text-red-600" />
@@ -70,7 +70,7 @@ export function AdminReportingPage() {
             <CardContent>
               <p className="text-2xl font-bold">{checkInRate}%</p>
               <p className="text-xs text-muted-foreground">
-                {formatNumber(report.checked_in)} of {formatNumber(report.total_registered)} registered
+                {formatNumber(report.checked_in)} of {formatNumber(report.total_registered)} members
               </p>
             </CardContent>
           </Card>

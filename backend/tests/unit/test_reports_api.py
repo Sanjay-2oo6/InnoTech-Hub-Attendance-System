@@ -348,99 +348,9 @@ def test_get_activity_statistics_empty(client):
         app.dependency_overrides.clear()
 
 
-def test_get_events_report_stub(client):
-    """Test events report (stub endpoint)."""
-    response = client.get("/reports/events")
-    
-    assert response.status_code == 200
-    assert response.json()["success"] is True
-    assert response.json()["data"] == []
-
-
 # ============================================================================
-# Tests: get_attendance_report
+# The report figures are tested in integration/test_statistics_reports.py
 # ============================================================================
-
-def test_get_attendance_report_success(client):
-    """Test get_attendance_report returns correct structure."""
-    async def override_get_db():
-        db = AsyncMock()
-        
-        from types import SimpleNamespace
-        mock_record1 = SimpleNamespace(
-            member_id=uuid4(),
-            session_id=uuid4(),
-            check_in_time=datetime.now(timezone.utc),
-            check_out_time=datetime.now(timezone.utc) + timedelta(hours=2),
-            checked_out=True
-        )
-        mock_record2 = SimpleNamespace(
-            member_id=uuid4(),
-            session_id=uuid4(),
-            check_in_time=datetime.now(timezone.utc),
-            check_out_time=None,
-            checked_out=False
-        )
-        
-        # Create mock result with proper structure
-        mock_result = MagicMock()
-        mock_scalars = MagicMock()
-        mock_scalars.all = MagicMock(return_value=[mock_record1, mock_record2])
-        mock_result.scalars = MagicMock(return_value=mock_scalars)
-        
-        async def mock_execute_func(query):
-            return mock_result
-        
-        db.execute = mock_execute_func
-        return db
-    
-    app.dependency_overrides[get_db] = override_get_db
-    
-    try:
-        test_client = TestClient(app)
-        response = test_client.get("/reports/attendance")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert data["success"] is True
-        assert data["data"]["total_registered"] == 2
-        assert data["data"]["checked_in"] == 2
-        assert data["data"]["checked_out"] == 1
-        assert data["data"]["absent"] == 0
-    finally:
-        app.dependency_overrides.clear()
-
-
-def test_get_attendance_report_with_event_filter(client):
-    """Test get_attendance_report with event_id filter."""
-    event_id = uuid4()
-    
-    async def override_get_db():
-        db = AsyncMock()
-        mock_result = MagicMock()
-        mock_scalars = MagicMock()
-        mock_scalars.all = MagicMock(return_value=[])
-        mock_result.scalars = MagicMock(return_value=mock_scalars)
-        
-        async def mock_execute_func(query):
-            return mock_result
-        
-        db.execute = mock_execute_func
-        return db
-    
-    app.dependency_overrides[get_db] = override_get_db
-    
-    try:
-        test_client = TestClient(app)
-        response = test_client.get(f"/reports/attendance?event_id={event_id}")
-        
-        assert response.status_code == 200
-        data = response.json()
-        assert data["success"] is True
-        assert data["data"]["total_registered"] == 0
-    finally:
-        app.dependency_overrides.clear()
-
 
 def test_get_attendance_report_with_date_filters(client):
     """Test get_attendance_report with date filters."""
@@ -477,52 +387,10 @@ def test_get_attendance_report_with_date_filters(client):
 # Tests: get_presence_report
 # ============================================================================
 
-def test_get_presence_report_success(client):
-    """Test get_presence_report returns expected structure."""
-    event_id = uuid4()
-    response = client.get(f"/reports/presence?event_id={event_id}")
-    
-    assert response.status_code == 200
-    data = response.json()
-    assert data["success"] is True
-    assert data["message"] == "Presence report retrieved successfully."
-    assert "data" in data
-    assert data["data"]["volunteers_monitored"] == 0
-    assert data["data"]["boundary_exits"] == 0
-    assert data["data"]["successful_returns"] == 0
-    assert data["data"]["emergency_requests"] == 0
-    assert data["data"]["average_presence_percentage"] == 0.0
-
-
 def test_get_presence_report_requires_event_id(client):
     """Test get_presence_report requires event_id parameter."""
     response = client.get("/reports/presence")
     assert response.status_code == 422
-
-
-# ============================================================================
-# Tests: get_volunteers_report
-# ============================================================================
-
-def test_get_volunteers_report_success(client):
-    """Test get_volunteers_report returns expected structure."""
-    response = client.get("/reports/volunteers")
-    
-    assert response.status_code == 200
-    data = response.json()
-    assert data["success"] is True
-    assert data["message"] == "Volunteers report retrieved successfully."
-    assert data["data"] == []
-
-
-def test_get_volunteers_report_with_event_filter(client):
-    """Test get_volunteers_report with event_id filter."""
-    event_id = uuid4()
-    response = client.get(f"/reports/volunteers?event_id={event_id}")
-    
-    assert response.status_code == 200
-    data = response.json()
-    assert data["success"] is True
 
 
 # ============================================================================
@@ -626,34 +494,6 @@ def test_export_report_attendance_requires_event_id(client):
     """Test export_report attendance requires event_id."""
     response = client.get("/reports/export?report=ATTENDANCE&format=CSV")
     assert response.status_code == 422
-
-
-def test_export_report_presence_csv_empty(client):
-    """Test export_report presence as CSV (returns empty)."""
-    test_client = TestClient(app)
-    response = test_client.get("/reports/export?report=PRESENCE&format=CSV")
-    
-    assert response.status_code == 200
-    assert "text/csv" in response.headers["content-type"]
-    assert "No data available" in response.text
-
-
-def test_export_report_volunteers_xlsx_empty(client):
-    """Test export_report volunteers as XLSX (returns minimal)."""
-    test_client = TestClient(app)
-    response = test_client.get("/reports/export?report=VOLUNTEERS&format=XLSX")
-    
-    assert response.status_code == 200
-    assert response.headers["content-type"] == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-
-
-def test_export_report_events_csv(client):
-    """Test export_report events as CSV."""
-    test_client = TestClient(app)
-    response = test_client.get("/reports/export?report=EVENTS&format=CSV")
-    
-    assert response.status_code == 200
-    assert "text/csv" in response.headers["content-type"]
 
 
 def test_export_report_requires_report_param(client):

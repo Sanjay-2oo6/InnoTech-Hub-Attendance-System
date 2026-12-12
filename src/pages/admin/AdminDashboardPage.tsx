@@ -101,7 +101,7 @@ export function AdminDashboardPage() {
               <p className="text-sm text-muted-foreground">No attendance data yet.</p>
             ) : (
               <div className="grid grid-cols-3 gap-3 text-center">
-                <Metric label="Registered" value={formatNumber(attendance.totalRegistered)} />
+                <Metric label="Expected" value={formatNumber(attendance.totalRegistered)} />
                 <Metric
                   label="Checked in"
                   value={formatNumber(attendance.totalCheckedIn)}

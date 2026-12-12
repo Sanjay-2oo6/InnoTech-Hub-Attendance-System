@@ -2354,7 +2354,10 @@ All report endpoints require administrator authentication.
 
 ## Purpose
 
-Retrieve attendance statistics for one or more events.
+Retrieve attendance statistics for one or more events that have started.
+
+- `total_registered` counts everybody who was a member by the end of each event, because members do not sign up for events individually.
+- `absent` only counts closed events.
 
 ---
 

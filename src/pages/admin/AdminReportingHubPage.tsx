@@ -55,7 +55,7 @@ export function AdminReportingHubPage() {
 
       <Tabs defaultValue="events">
         <TabsList>
-          <TabsTrigger value="events">Events</TabsTrigger>
+          <TabsTrigger value="events">Sessions</TabsTrigger>
           <TabsTrigger value="attendance">Attendance</TabsTrigger>
           <TabsTrigger value="presence">Presence</TabsTrigger>
           <TabsTrigger value="volunteers">Volunteers</TabsTrigger>
@@ -167,7 +167,7 @@ function EventsReportPanel() {
   return (
     <Card>
       <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <CardTitle className="text-base">Event summaries</CardTitle>
+        <CardTitle className="text-base">Session summaries</CardTitle>
         <ReportExportBar reportType="EVENTS" filenameStem="all-events" />
       </CardHeader>
       <CardContent className="space-y-4">
@@ -175,24 +175,24 @@ function EventsReportPanel() {
           id="events-search"
           value={search}
           onChange={setSearch}
-          placeholder="Search by event…"
+          placeholder="Search by session…"
         />
 
         <QueryBoundary
           query={query}
           isEmpty={pageResult.items.length === 0}
-          emptyMessage={search ? 'No events match your search.' : 'No event data available yet.'}
+          emptyMessage={search ? 'No sessions match your search.' : 'No session has started yet.'}
         >
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <caption className="sr-only">Per-event summary statistics</caption>
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
-                  <th scope="col" className="py-2 pr-4 font-medium">Event</th>
-                  <th scope="col" className="py-2 pr-4 font-medium">Registered</th>
+                  <th scope="col" className="py-2 pr-4 font-medium">Session</th>
+                  <th scope="col" className="py-2 pr-4 font-medium">Members</th>
                   <th scope="col" className="py-2 pr-4 font-medium">Checked in</th>
                   <th scope="col" className="py-2 pr-4 font-medium">Checked out</th>
-                  <th scope="col" className="py-2 pr-4 font-medium">Presence rate</th>
+                  <th scope="col" className="py-2 pr-4 font-medium">Time on site</th>
                   <th scope="col" className="py-2 font-medium">Activities done</th>
                 </tr>
               </thead>
@@ -203,7 +203,7 @@ function EventsReportPanel() {
                     <td className="py-2 pr-4">{formatNumber(row.registered_volunteers)}</td>
                     <td className="py-2 pr-4">{formatNumber(row.checked_in)}</td>
                     <td className="py-2 pr-4">{formatNumber(row.checked_out)}</td>
-                    <td className="py-2 pr-4">{formatPercentage(row.presence_rate)}</td>
+                    <td className="py-2 pr-4">{formatPercentage(row.presence_rate / 100)}</td>
                     <td className="py-2">{formatNumber(row.activities_completed)}</td>
                   </tr>
                 ))}
@@ -219,7 +219,7 @@ function EventsReportPanel() {
             hasPrevious={pageResult.hasPrevious}
             hasNext={pageResult.hasNext}
             onPageChange={setPage}
-            itemLabel="event"
+            itemLabel="session"
           />
         </QueryBoundary>
       </CardContent>
@@ -261,7 +261,7 @@ function AttendanceReportPanel() {
             {report && (
               <>
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-                  <ReportStatCard label="Registered" value={report.total_registered} format="number" />
+                  <ReportStatCard label="Members" value={report.total_registered} format="number" />
                   <ReportStatCard label="Checked in" value={report.checked_in} format="number" variant="success" />
                   <ReportStatCard label="Checked out" value={report.checked_out} format="number" />
                   <ReportStatCard label="Absent" value={report.absent} format="number" variant="danger" />
@@ -275,7 +275,7 @@ function AttendanceReportPanel() {
                 <ReportStatCard
                   label="Check-in rate"
                   value={formatPercentage(checkInRate)}
-                  subValue={`${formatNumber(report.checked_in)} of ${formatNumber(report.total_registered)} registered`}
+                  subValue={`${formatNumber(report.checked_in)} of ${formatNumber(report.total_registered)} members`}
                 />
               </>
             )}
@@ -302,6 +302,7 @@ function PresenceReportPanel() {
           filenameStem="presence"
           disabled={!eventId}
           disabledReason="Choose a session to export its presence report."
+          eventId={eventId}
         />
       </CardHeader>
       <CardContent className="space-y-4">
@@ -325,8 +326,8 @@ function PresenceReportPanel() {
                   variant="danger"
                 />
                 <ReportStatCard
-                  label="Avg presence"
-                  value={formatPercentage(report.average_presence_percentage)}
+                  label="Avg time on site"
+                  value={formatPercentage(report.average_presence_percentage / 100)}
                 />
               </div>
             )}
@@ -374,7 +375,7 @@ function VolunteersReportPanel() {
               <thead>
                 <tr className="border-b text-left text-muted-foreground">
                   <th scope="col" className="py-2 pr-4 font-medium">Volunteer</th>
-                  <th scope="col" className="py-2 pr-4 font-medium">Events</th>
+                  <th scope="col" className="py-2 pr-4 font-medium">Sessions</th>
                   <th scope="col" className="py-2 pr-4 font-medium">Check-ins</th>
                   <th scope="col" className="py-2 pr-4 font-medium">Boundary exits</th>
                   <th scope="col" className="py-2 pr-4 font-medium">Emergencies</th>

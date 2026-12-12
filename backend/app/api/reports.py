@@ -1,15 +1,17 @@
 """Reports API routes."""
 
+from datetime import datetime
 from uuid import UUID
 from typing import Optional
 from fastapi import APIRouter, Depends, Query, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, func
 
 from app.core.database import get_db
 from app.core.security import require_admin
-from app.services import reports_service
+from app.services import reports_service, statistics_service
+from app.services.statistics_service import Statistics
 from app.models.activity_assignment import ActivityAssignment, AssignmentStatus
 
 router = APIRouter()
@@ -155,66 +157,33 @@ async def get_events_report(
     current_user = Depends(require_admin),
     db: AsyncSession = Depends(get_db)
 ):
-    """
-    Get per-event summary statistics.
-    
-    Stub endpoint - returns empty data until fully implemented.
-    """
+    """Summary of every session that has started, newest first."""
     return {
         "success": True,
         "message": "Events report retrieved successfully.",
-        "data": []
+        "data": (await Statistics.load(db)).events()
     }
 
 
 @router.get("/attendance")
 async def get_attendance_report(
     event_id: Optional[UUID] = Query(None),
-    from_date: Optional[str] = Query(None, alias="from"),
-    to_date: Optional[str] = Query(None, alias="to"),
+    from_date: Optional[datetime] = Query(None, alias="from"),
+    to_date: Optional[datetime] = Query(None, alias="to"),
     current_user = Depends(require_admin),
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Get aggregate attendance statistics.
+    Attendance totals for one session, or for all that have started.
     
-    Per API Contract: Returns attendance statistics for events.
+    `total_registered` is the number of people who were members by the time of
+    each session, because members do not sign up for sessions individually.
     """
-    from app.models.attendance import AttendanceRecord
-    from app.models.session import Session
-    
-    # Build query for attendance records
-    query = select(AttendanceRecord)
-    
-    if event_id:
-        query = query.where(AttendanceRecord.session_id == event_id)
-    
-    if from_date:
-        query = query.where(AttendanceRecord.check_in_time >= from_date)
-    
-    if to_date:
-        query = query.where(AttendanceRecord.check_in_time <= to_date)
-    
-    result = await db.execute(query)
-    attendance_records = result.scalars().all()
-    
-    # Calculate statistics
-    total_registered = len(attendance_records)
-    checked_in = total_registered  # If attendance record exists, they checked in
-    checked_out = sum(1 for record in attendance_records if record.checked_out)
-    absent = 0  # Not applicable - attendance records only exist for checked-in users
-    pending_verification = 0  # Future feature
-    
+    statistics = await Statistics.load(db, event_id, from_date, to_date)
     return {
         "success": True,
         "message": "Attendance report retrieved successfully.",
-        "data": {
-            "total_registered": total_registered,
-            "checked_in": checked_in,
-            "checked_out": checked_out,
-            "absent": absent,
-            "pending_verification": pending_verification
-        }
+        "data": statistics.attendance()
     }
 
 
@@ -224,21 +193,11 @@ async def get_presence_report(
     current_user = Depends(require_admin),
     db: AsyncSession = Depends(get_db)
 ):
-    """
-    Get presence monitoring statistics for an event.
-    
-    Stub endpoint - returns empty data until fully implemented.
-    """
+    """Boundary exits, returns and time on site for one session."""
     return {
         "success": True,
         "message": "Presence report retrieved successfully.",
-        "data": {
-            "volunteers_monitored": 0,
-            "boundary_exits": 0,
-            "successful_returns": 0,
-            "emergency_requests": 0,
-            "average_presence_percentage": 0.0
-        }
+        "data": (await Statistics.load(db, event_id)).presence_summary()
     }
 
 
@@ -249,17 +208,12 @@ async def get_volunteers_report(
     current_user = Depends(require_admin),
     db: AsyncSession = Depends(get_db)
 ):
-    """
-    Get per-volunteer participation statistics.
-    
-    Stub endpoint - returns empty data until fully implemented.
-    """
+    """Participation of every member, or of one, optionally in a single session."""
     return {
         "success": True,
         "message": "Volunteers report retrieved successfully.",
-        "data": []
+        "data": (await Statistics.load(db, event_id)).volunteers(user_id)
     }
-
 
 
 @router.get("/export")
@@ -361,33 +315,16 @@ async def export_report(
                 headers={"Content-Disposition": f"attachment; filename=attendance_{event_id}.csv"}
             )
     
-    # For other report types or when no data, return empty file
-    import io
-    
+    statistics = await Statistics.load(db, event_id)
+    table = statistics_service.export_table(statistics, report.upper())
     if format.upper() == "CSV":
-        # Return empty CSV
-        output = io.StringIO()
-        output.write("No data available\n")
-        output.seek(0)
-        return StreamingResponse(
-            iter([output.getvalue()]),
-            media_type="text/csv",
-            headers={"Content-Disposition": f"attachment; filename={report.lower()}_report.csv"}
-        )
+        content, media_type = statistics_service.to_csv(table), "text/csv"
     else:
-        # Return minimal Excel
-        from openpyxl import Workbook
-        wb = Workbook()
-        ws = wb.active
-        ws.title = "Report"
-        ws['A1'] = "No data available"
-        
-        output = io.BytesIO()
-        wb.save(output)
-        output.seek(0)
-        
-        return StreamingResponse(
-            output,
-            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            headers={"Content-Disposition": f"attachment; filename={report.lower()}_report.xlsx"}
-        )
+        content = statistics_service.to_xlsx(table, report.capitalize())
+        media_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    return Response(
+        content,
+        media_type=media_type,
+        headers={"Content-Disposition":
+                 f"attachment; filename={report.lower()}_report.{format.lower()}"}
+    )

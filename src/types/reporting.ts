@@ -15,6 +15,7 @@ export interface ApiEnvelope<T> {
 
 /** GET /reports/attendance → aggregate attendance stats. */
 export interface AttendanceReport {
+  /** People who were members by then; there is no sign-up per session. */
   total_registered: number
   checked_in: number
   checked_out: number
@@ -28,6 +29,7 @@ export interface PresenceReport {
   boundary_exits: number
   successful_returns: number
   emergency_requests: number
+  /** 0–100 */
   average_presence_percentage: number
 }
 
@@ -51,6 +53,7 @@ export interface EventReportItem {
   registered_volunteers: number
   checked_in: number
   checked_out: number
+  /** 0–100 */
   presence_rate: number
   activities_completed: number
 }
